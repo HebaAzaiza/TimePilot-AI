@@ -1,8 +1,12 @@
 
 import json
 
-from src.tools import read_week_calendar
+from src.tools import read_week_calendar, check_availability
 
+
+# ---------------------------------
+# Tool 1: read_week_calendar
+# ---------------------------------
 
 def test_valid_calendar(tmp_path):
     """Test 1: A valid calendar."""
@@ -36,11 +40,18 @@ def test_invalid_json(tmp_path):
         encoding="utf-8"
     )
 
-    
-from src.tools import check_availability
+    result = read_week_calendar(str(file_path))
 
+    assert result["status"] == "error"
+    assert result["error_type"] == "INVALID_JSON"
+
+
+# ---------------------------------
+# Tool 2: check_availability
+# ---------------------------------
 
 def test_available_time():
+    """Test 4: Requested time is available."""
     calendar = {
         "events": [
             {
@@ -64,6 +75,7 @@ def test_available_time():
 
 
 def test_conflicting_time():
+    """Test 5: Requested time conflicts with a lecture."""
     calendar = {
         "events": [
             {
@@ -87,6 +99,7 @@ def test_conflicting_time():
 
 
 def test_invalid_time():
+    """Test 6: End time is earlier than start time."""
     calendar = {"events": []}
 
     result = check_availability(
@@ -95,9 +108,3 @@ def test_invalid_time():
 
     assert result["status"] == "error"
     assert result["error_type"] == "INVALID_TIME"
-
-
-    result = read_week_calendar(str(file_path))
-
-    assert result["status"] == "error"
-    assert result["error_type"] == "INVALID_JSON"
