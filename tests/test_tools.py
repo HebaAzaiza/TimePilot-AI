@@ -36,6 +36,67 @@ def test_invalid_json(tmp_path):
         encoding="utf-8"
     )
 
+    
+from src.tools import check_availability
+
+
+def test_available_time():
+    calendar = {
+        "events": [
+            {
+                "id": 1,
+                "title": "University Lecture",
+                "day": "Monday",
+                "start": "09:00",
+                "end": "11:00",
+                "fixed": True
+            }
+        ]
+    }
+
+    result = check_availability(
+        calendar, "Monday", "12:00", "13:00"
+    )
+
+    assert result["status"] == "success"
+    assert result["available"] is True
+    assert result["conflicts"] == []
+
+
+def test_conflicting_time():
+    calendar = {
+        "events": [
+            {
+                "id": 1,
+                "title": "University Lecture",
+                "day": "Monday",
+                "start": "09:00",
+                "end": "11:00",
+                "fixed": True
+            }
+        ]
+    }
+
+    result = check_availability(
+        calendar, "Monday", "10:00", "11:00"
+    )
+
+    assert result["status"] == "success"
+    assert result["available"] is False
+    assert len(result["conflicts"]) == 1
+
+
+def test_invalid_time():
+    calendar = {"events": []}
+
+    result = check_availability(
+        calendar, "Monday", "14:00", "12:00"
+    )
+
+    assert result["status"] == "error"
+    assert result["error_type"] == "INVALID_TIME"
+
+
     result = read_week_calendar(str(file_path))
 
     assert result["status"] == "error"
