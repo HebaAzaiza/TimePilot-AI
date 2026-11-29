@@ -1,7 +1,11 @@
 
 import json
 
-from src.tools import read_week_calendar, check_availability
+from src.tools import (
+    read_week_calendar,
+    check_availability,
+    evaluate_reschedule
+)
 
 
 # ---------------------------------
@@ -104,6 +108,74 @@ def test_invalid_time():
 
     result = check_availability(
         calendar, "Monday", "14:00", "12:00"
+    )
+
+    assert result["status"] == "error"
+    assert result["error_type"] == "INVALID_TIME"
+
+
+# ---------------------------------
+# Tool 3: evaluate_reschedule
+# ---------------------------------
+
+def test_reschedule_flexible_event():
+    """Test 7: Suggest moving a flexible event."""
+    calendar = {
+        "events": [
+            {
+                "id": 1,
+                "title": "Study Session",
+                "day": "Monday",
+                "start": "12:00",
+                "end": "13:00",
+                "fixed": False
+            }
+        ]
+    }
+
+    result = evaluate_reschedule(
+        calendar, "Monday", "12:00", "13:00"
+    )
+
+    assert result["status"] == "success"
+    assert result["possible"] is True
+    assert len(result["suggestions"]) == 1
+    assert result["suggestions"][0]["new_start"] == "08:00"
+
+    # The original calendar must remain unchanged.
+    assert calendar["events"][0]["start"] == "12:00"
+
+
+def test_reschedule_fixed_event():
+    """Test 8: A fixed event cannot be moved."""
+    calendar = {
+        "events": [
+            {
+                "id": 1,
+                "title": "University Lecture",
+                "day": "Monday",
+                "start": "09:00",
+                "end": "11:00",
+                "fixed": True
+            }
+        ]
+    }
+
+    result = evaluate_reschedule(
+        calendar, "Monday", "10:00", "11:00"
+    )
+
+    assert result["status"] == "success"
+    assert result["possible"] is False
+    assert result["suggestions"] == []
+
+
+def test_reschedule_invalid_time():
+    """Test 9: Reject an invalid time range."""
+    calendar = {"events": []}
+
+    result = evaluate_reschedule(
+        calendar, "Monday", "15:00", "12:00"
     )
 
     assert result["status"] == "error"
