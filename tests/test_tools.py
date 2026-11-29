@@ -4,9 +4,9 @@ import json
 from src.tools import (
     read_week_calendar,
     check_availability,
-    evaluate_reschedule
+    evaluate_reschedule,
+    save_calendar_changes
 )
-
 
 # ---------------------------------
 # Tool 1: read_week_calendar
@@ -180,3 +180,87 @@ def test_reschedule_invalid_time():
 
     assert result["status"] == "error"
     assert result["error_type"] == "INVALID_TIME"
+
+
+
+
+# ---------------------------------
+# Tool 4: save_calendar_changes
+# ---------------------------------
+
+def test_save_approved_change():
+    """Test 10: Save a valid change after user approval."""
+    calendar = {
+        "events": [
+            {
+                "id": 1,
+                "title": "Study Session",
+                "day": "Monday",
+                "start": "12:00",
+                "end": "13:00",
+                "fixed": False
+            }
+        ]
+    }
+
+    result = save_calendar_changes(
+        calendar, 1, "Monday", "14:00", "15:00",
+        user_approved=True
+    )
+
+    assert result["status"] == "success"
+    assert result["calendar"]["events"][0]["start"] == "14:00"
+    assert result["calendar"]["events"][0]["end"] == "15:00"
+
+    # Original calendar remains unchanged.
+    assert calendar["events"][0]["start"] == "12:00"
+
+
+def test_save_without_approval():
+    """Test 11: Reject a change without user approval."""
+    calendar = {
+        "events": [
+            {
+                "id": 1,
+                "title": "Study Session",
+                "day": "Monday",
+                "start": "12:00",
+                "end": "13:00",
+                "fixed": False
+            }
+        ]
+    }
+
+    result = save_calendar_changes(
+        calendar, 1, "Monday", "14:00", "15:00",
+        user_approved=False
+    )
+
+    assert result["status"] == "error"
+    assert result["error_type"] == "APPROVAL_REQUIRED"
+    assert calendar["events"][0]["start"] == "12:00"
+
+
+def test_save_fixed_event():
+    """Test 12: Reject moving a fixed event."""
+    calendar = {
+        "events": [
+            {
+                "id": 1,
+                "title": "University Lecture",
+                "day": "Monday",
+                "start": "09:00",
+                "end": "11:00",
+                "fixed": True
+            }
+        ]
+    }
+
+    result = save_calendar_changes(
+        calendar, 1, "Monday", "12:00", "14:00",
+        user_approved=True
+    )
+
+    assert result["status"] == "error"
+    assert result["error_type"] == "FIXED_EVENT"
+    assert calendar["events"][0]["start"] == "09:00"
