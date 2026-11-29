@@ -159,3 +159,121 @@ def check_availability(
         "available": len(conflicts) == 0,
         "conflicts": conflicts
     }
+
+
+
+
+def evaluate_reschedule(
+    calendar: dict,
+    day: str,
+    start: str,
+    end: str
+) -> dict:
+    """
+    Evaluate whether flexible events can be moved to make
+    a requested time slot available.
+
+    This tool only suggests changes. It does not modify
+    the original calendar.
+    """
+    from datetime import datetime, timedelta
+
+    availability = check_availability(calendar, day, start, end)
+
+    if availability["status"] != "success":
+        return availability
+
+    if availability["available"]:
+        return {
+            "status": "success",
+            "possible": True,
+            "message": "Requested time slot is already available.",
+            "suggestions": []
+        }
+
+    conflicts = availability["conflicts"]
+
+    if any(event.get("fixed") is not False for event in conflicts):
+        return {
+            "status": "success",
+            "possible": False,
+            "message": "A fixed event blocks the requested time slot.",
+            "suggestions": []
+        }
+
+    requested_start = datetime.strptime(start, "%H:%M")
+    requested_end = datetime.strptime(end, "%H:%M")
+
+    suggestions = []
+    reserved_slots = [(requested_start, requested_end)]
+
+    for event in conflicts:
+        try:
+            event_start = datetime.strptime(event["start"], "%H:%M")
+            event_end = datetime.strptime(event["end"], "%H:%M")
+        except (KeyError, ValueError, TypeError):
+            return {
+                "status": "error",
+                "error_type": "INVALID_DATA",
+                "message": "Invalid event time."
+            }
+
+        duration = event_end - event_start
+        found = False
+
+        candidate = datetime.strptime("08:00", "%H:%M")
+        workday_end = datetime.strptime("20:00", "%H:%M")
+
+        while candidate + duration <= workday_end:
+            candidate_end = candidate + duration
+            candidate_start_str = candidate.strftime("%H:%M")
+            candidate_end_str = candidate_end.strftime("%H:%M")
+
+            result = check_availability(
+                calendar, day, candidate_start_str, candidate_end_str
+            )
+
+            if result["status"] != "success":
+                return result
+
+            other_conflicts = [
+                item for item in result["conflicts"]
+                if item is not event
+            ]
+
+            overlaps_reserved = any(
+                candidate < reserved_end
+                and candidate_end > reserved_start
+                for reserved_start, reserved_end in reserved_slots
+            )
+
+            if not other_conflicts and not overlaps_reserved:
+                suggestions.append({
+                    "event_id": event.get("id"),
+                    "title": event.get("title"),
+                    "day": day,
+                    "old_start": event["start"],
+                    "old_end": event["end"],
+                    "new_start": candidate_start_str,
+                    "new_end": candidate_end_str
+                })
+                reserved_slots.append((candidate, candidate_end))
+                found = True
+                break
+
+            candidate += timedelta(minutes=30)
+
+        if not found:
+            return {
+                "status": "success",
+                "possible": False,
+                "message": "No suitable alternative was found.",
+                "suggestions": []
+            }
+
+    return {
+        "status": "success",
+        "possible": True,
+        "message": "Rescheduling suggestions are available.",
+        "suggestions": suggestions
+    }
