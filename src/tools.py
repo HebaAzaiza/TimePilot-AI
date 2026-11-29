@@ -277,3 +277,112 @@ def evaluate_reschedule(
         "message": "Rescheduling suggestions are available.",
         "suggestions": suggestions
     }
+
+
+
+
+def save_calendar_changes(
+    calendar: dict,
+    event_id,
+    new_day: str,
+    new_start: str,
+    new_end: str,
+    user_approved: bool = False
+) -> dict:
+    """
+    Save an approved change to a flexible calendar event.
+
+    Input:
+        calendar: Current calendar data.
+        event_id: ID of the event to move.
+        new_day: Proposed day.
+        new_start: Proposed start time.
+        new_end: Proposed end time.
+        user_approved: Explicit user confirmation.
+
+    Output:
+        Status and updated calendar, or an error.
+
+    The original calendar is not modified.
+    """
+    from copy import deepcopy
+
+    # Never save changes without explicit approval.
+    if user_approved is not True:
+        return {
+            "status": "error",
+            "error_type": "APPROVAL_REQUIRED",
+            "message": "User approval is required."
+        }
+
+    if not isinstance(calendar, dict) or not isinstance(
+        calendar.get("events"), list
+    ):
+        return {
+            "status": "error",
+            "error_type": "INVALID_DATA",
+            "message": "Calendar must contain an events list."
+        }
+
+    # Find the event to update.
+    matching_events = [
+        event for event in calendar["events"]
+        if isinstance(event, dict)
+        and event.get("id") == event_id
+    ]
+
+    if len(matching_events) != 1:
+        return {
+            "status": "error",
+            "error_type": "EVENT_NOT_FOUND",
+            "message": "Event ID was not found or is not unique."
+        }
+
+    event = matching_events[0]
+
+    # Fixed events cannot be moved.
+    if event.get("fixed") is not False:
+        return {
+            "status": "error",
+            "error_type": "FIXED_EVENT",
+            "message": "A fixed event cannot be moved."
+        }
+
+    # Check the proposed time against all other events.
+    other_events = [
+        item for item in calendar["events"]
+        if item is not event
+    ]
+
+    availability = check_availability(
+        {"events": other_events},
+        new_day,
+        new_start,
+        new_end
+    )
+
+    if availability["status"] != "success":
+        return availability
+
+    if not availability["available"]:
+        return {
+            "status": "error",
+            "error_type": "TIME_CONFLICT",
+            "message": "The proposed time conflicts with another event."
+        }
+
+    # Update a copy, not the original calendar.
+    updated_calendar = deepcopy(calendar)
+
+    for item in updated_calendar["events"]:
+        if item.get("id") == event_id:
+            item["day"] = new_day
+            item["start"] = new_start
+            item["end"] = new_end
+            break
+
+    return {
+        "status": "success",
+        "message": "Calendar change approved and applied.",
+        "calendar": updated_calendar
+    }
