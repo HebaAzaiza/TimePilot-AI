@@ -264,3 +264,30 @@ def test_save_fixed_event():
     assert result["status"] == "error"
     assert result["error_type"] == "FIXED_EVENT"
     assert calendar["events"][0]["start"] == "09:00"
+
+
+
+# ---------------------------------
+# Tool 1: Temporary failure test
+# ---------------------------------
+
+def test_calendar_temporary_read_failure(tmp_path, monkeypatch):
+    """Test 13: Handle a temporary file reading failure."""
+
+    from pathlib import Path
+
+    file_path = tmp_path / "calendar.json"
+    file_path.write_text(
+        '{"events": []}',
+        encoding="utf-8"
+    )
+
+    def simulate_read_failure(*args, **kwargs):
+        raise OSError("Temporary file access failure")
+
+    monkeypatch.setattr(Path, "open", simulate_read_failure)
+
+    result = read_week_calendar(str(file_path))
+
+    assert result["status"] == "error"
+    assert result["error_type"] == "READ_ERROR"
