@@ -31,7 +31,7 @@ The project implements four tools in `src/tools.py`:
 
 ## Run in Google Colab
 
-[Open TimePilot AI Demo in Google Colab](https://colab.research.google.com/github/HebaAzaiza/TimePilot-AI/blob/main/TimePilot_AI_Demo.ipynb)
+[Open TimePilot AI Milestone 1 Demo in Google Colab](https://colab.research.google.com/github/HebaAzaiza/TimePilot-AI/blob/main/TimePilot_AI_Milestone1_Demo.ipynb)
 
 Open the notebook and run the cells in order.
 
@@ -68,7 +68,7 @@ At the time of preparation, 24 automated tests passed.
 - `tests/` — Automated tests
 - `data/sample_calendar.json` — Sample calendar
 - `docs/` — Project documentation and demonstration results
-- `TimePilot_AI_Demo.ipynb` — Google Colab demonstration
+- `TimePilot_AI_Milestone1_Demo.ipynb` — Complete Google Colab demonstration for Milestone 1
 
 ## Safety and Limitations
 
