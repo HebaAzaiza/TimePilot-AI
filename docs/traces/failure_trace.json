@@ -1,0 +1,30 @@
+{
+  "request": {
+    "action": "check",
+    "day": "Monday",
+    "start": "18:00",
+    "end": "15:00"
+  },
+  "response": {
+    "status": "error",
+    "message": "Availability check failed.",
+    "steps": 1,
+    "trace": [
+      {
+        "step": 1,
+        "tool": "check_availability",
+        "status": "error",
+        "result": {
+          "status": "error",
+          "error_type": "INVALID_TIME",
+          "message": "Invalid start or end time."
+        }
+      }
+    ],
+    "result": {
+      "status": "error",
+      "error_type": "INVALID_TIME",
+      "message": "Invalid start or end time."
+    }
+  }
+}

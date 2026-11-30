@@ -1,0 +1,71 @@
+{
+  "request": {
+    "action": "reschedule",
+    "day": "Tuesday",
+    "start": "14:00",
+    "end": "16:00"
+  },
+  "response": {
+    "status": "approval_required",
+    "message": "Suggestions are ready. User approval is required.",
+    "steps": 2,
+    "trace": [
+      {
+        "step": 1,
+        "tool": "check_availability",
+        "status": "success",
+        "result": {
+          "status": "success",
+          "available": false,
+          "conflicts": [
+            {
+              "id": 2,
+              "title": "Study Session",
+              "day": "Tuesday",
+              "start": "14:00",
+              "end": "16:00",
+              "fixed": false
+            }
+          ]
+        }
+      },
+      {
+        "step": 2,
+        "tool": "evaluate_reschedule",
+        "status": "success",
+        "result": {
+          "status": "success",
+          "possible": true,
+          "message": "Rescheduling suggestions are available.",
+          "suggestions": [
+            {
+              "event_id": 2,
+              "title": "Study Session",
+              "day": "Tuesday",
+              "old_start": "14:00",
+              "old_end": "16:00",
+              "new_start": "08:00",
+              "new_end": "10:00"
+            }
+          ]
+        }
+      }
+    ],
+    "result": {
+      "status": "success",
+      "possible": true,
+      "message": "Rescheduling suggestions are available.",
+      "suggestions": [
+        {
+          "event_id": 2,
+          "title": "Study Session",
+          "day": "Tuesday",
+          "old_start": "14:00",
+          "old_end": "16:00",
+          "new_start": "08:00",
+          "new_end": "10:00"
+        }
+      ]
+    }
+  }
+}
