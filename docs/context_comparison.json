@@ -1,0 +1,15 @@
+{
+  "experiment": "Full Context vs Reduced Context",
+  "project": "TimePilot AI",
+  "number_of_interactions": 2,
+  "full_context_characters": 987,
+  "reduced_context_characters": 226,
+  "reduction_percentage": 77.1,
+  "measurement": "JSON character count, not tokens",
+  "observations": [
+    "Both interactions completed successfully.",
+    "The reduced context preserved the action, day, time, status and availability.",
+    "The reduced context omitted detailed tool traces and conflict information."
+  ],
+  "limitation": "This experiment measures context size, not decision quality."
+}
