@@ -291,3 +291,33 @@ def test_calendar_temporary_read_failure(tmp_path, monkeypatch):
 
     assert result["status"] == "error"
     assert result["error_type"] == "READ_ERROR"
+
+
+
+# ---------------------------------
+# Tool 2: Invalid calendar event test
+# ---------------------------------
+
+def test_availability_invalid_event():
+    """Test 14: Handle an event with invalid time data."""
+
+    calendar = {
+        "events": [
+            {
+                "id": 1,
+                "title": "Invalid Lecture",
+                "day": "Monday",
+                "start": "invalid",
+                "end": "11:00",
+                "fixed": True
+            }
+        ]
+    }
+
+    result = check_availability(
+        calendar, "Monday", "10:00", "11:00"
+    )
+
+    assert result["status"] == "error"
+    assert result["error_type"] == "INVALID_DATA"
+
