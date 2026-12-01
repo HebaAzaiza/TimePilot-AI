@@ -1,30 +1,34 @@
 {
   "request": {
-    "action": "check",
-    "day": "Monday",
-    "start": "18:00",
-    "end": "15:00"
+    "action": "start_session",
+    "session_id": "temporary_failure_demo",
+    "calendar_path": "data/sample_calendar.json",
+    "simulation": "Two temporary file read failures"
   },
   "response": {
     "status": "error",
-    "message": "Availability check failed.",
+    "message": "Calendar loading failed. Session not started.",
     "steps": 1,
     "trace": [
       {
         "step": 1,
-        "tool": "check_availability",
+        "tool": "read_week_calendar",
         "status": "error",
         "result": {
           "status": "error",
-          "error_type": "INVALID_TIME",
-          "message": "Invalid start or end time."
+          "error_type": "READ_ERROR",
+          "retryable": true,
+          "attempts": 2,
+          "message": "Could not read the calendar after retry."
         }
       }
     ],
     "result": {
       "status": "error",
-      "error_type": "INVALID_TIME",
-      "message": "Invalid start or end time."
+      "error_type": "READ_ERROR",
+      "retryable": true,
+      "attempts": 2,
+      "message": "Could not read the calendar after retry."
     }
   }
 }
