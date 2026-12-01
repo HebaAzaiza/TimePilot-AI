@@ -321,3 +321,67 @@ def test_availability_invalid_event():
     assert result["status"] == "error"
     assert result["error_type"] == "INVALID_DATA"
 
+
+
+# ---------------------------------
+# Tool 1: Retry behavior tests
+# ---------------------------------
+
+def test_calendar_retry_succeeds(tmp_path, monkeypatch):
+    """First read fails temporarily; second attempt succeeds."""
+    from pathlib import Path
+
+    file_path = tmp_path / "calendar.json"
+    file_path.write_text(
+        json.dumps({"events": []}),
+        encoding="utf-8"
+    )
+
+    original_open = Path.open
+    attempts = {"count": 0}
+
+    def fail_once_then_succeed(self, *args, **kwargs):
+        attempts["count"] += 1
+
+        if attempts["count"] == 1:
+            raise OSError("Temporary read failure")
+
+        return original_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", fail_once_then_succeed)
+
+    result = read_week_calendar(str(file_path))
+
+    assert result["status"] == "success"
+    assert result["calendar"]["events"] == []
+    assert attempts["count"] == 2
+
+
+def test_calendar_retry_stops_after_two_attempts(
+    tmp_path, monkeypatch
+):
+    """Two temporary failures result in a safe error."""
+    from pathlib import Path
+
+    file_path = tmp_path / "calendar.json"
+    file_path.write_text(
+        json.dumps({"events": []}),
+        encoding="utf-8"
+    )
+
+    attempts = {"count": 0}
+
+    def always_fail(self, *args, **kwargs):
+        attempts["count"] += 1
+        raise OSError("Temporary read failure")
+
+    monkeypatch.setattr(Path, "open", always_fail)
+
+    result = read_week_calendar(str(file_path))
+
+    assert result["status"] == "error"
+    assert result["error_type"] == "READ_ERROR"
+    assert result["attempts"] == 2
+    assert attempts["count"] == 2
+
+
