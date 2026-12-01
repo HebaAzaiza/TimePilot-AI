@@ -4,7 +4,7 @@ TimePilot AI - Tools
 
 This module contains the scheduling tools used by TimePilot AI.
 
-Planned tools:
+Tools:
 1. read_week_calendar
 2. check_availability
 3. evaluate_reschedule
@@ -13,18 +13,29 @@ Planned tools:
 
 import json
 from pathlib import Path
+from datetime import datetime, timedelta
+from copy import deepcopy
 
+
+# ---------------------------------
+# Tool 1: read_week_calendar
+# ---------------------------------
 
 def read_week_calendar(file_path: str) -> dict:
     """
     Read a weekly calendar from a local JSON file.
 
+    A temporary file reading error triggers one retry.
+    Missing files and invalid JSON are not retried.
+
     Input:
         file_path: Path to the calendar file.
 
     Output:
-        A dictionary with status and calendar data.
+        Structured dictionary with status and calendar data,
+        or an error description.
     """
+
     try:
         path = Path(file_path)
 
@@ -35,8 +46,24 @@ def read_week_calendar(file_path: str) -> dict:
                 "message": "Calendar file was not found."
             }
 
-        with path.open("r", encoding="utf-8") as file:
-            calendar = json.load(file)
+        for attempt in range(2):
+            try:
+                with path.open("r", encoding="utf-8") as file:
+                    calendar = json.load(file)
+                break
+
+            except OSError:
+                if attempt == 1:
+                    return {
+                        "status": "error",
+                        "error_type": "READ_ERROR",
+                        "retryable": True,
+                        "attempts": 2,
+                        "message": (
+                            "Could not read the calendar "
+                            "after retry."
+                        )
+                    }
 
         if not isinstance(calendar, dict):
             return {
@@ -49,7 +76,9 @@ def read_week_calendar(file_path: str) -> dict:
             return {
                 "status": "error",
                 "error_type": "INVALID_DATA",
-                "message": "Calendar must contain an events list."
+                "message": (
+                    "Calendar must contain an events list."
+                )
             }
 
         return {
@@ -64,14 +93,17 @@ def read_week_calendar(file_path: str) -> dict:
             "message": "Calendar file contains invalid JSON."
         }
 
-    except OSError:
+    except (OSError, TypeError, ValueError):
         return {
             "status": "error",
-            "error_type": "READ_ERROR",
-            "message": "Could not read the calendar file."
+            "error_type": "INVALID_PATH",
+            "message": "Invalid calendar file path."
         }
 
 
+# ---------------------------------
+# Tool 2: check_availability
+# ---------------------------------
 
 def check_availability(
     calendar: dict,
@@ -81,9 +113,9 @@ def check_availability(
 ) -> dict:
     """
     Check whether a requested time slot is available.
-    """
 
-    from datetime import datetime
+    Returns availability status and conflicting events.
+    """
 
     valid_days = {
         "Monday", "Tuesday", "Wednesday",
@@ -98,8 +130,13 @@ def check_availability(
         }
 
     try:
-        start_time = datetime.strptime(start, "%H:%M").time()
-        end_time = datetime.strptime(end, "%H:%M").time()
+        start_time = datetime.strptime(
+            start, "%H:%M"
+        ).time()
+
+        end_time = datetime.strptime(
+            end, "%H:%M"
+        ).time()
 
         if start_time >= end_time:
             raise ValueError("Invalid time range")
@@ -137,12 +174,15 @@ def check_availability(
             event_start = datetime.strptime(
                 event["start"], "%H:%M"
             ).time()
+
             event_end = datetime.strptime(
                 event["end"], "%H:%M"
             ).time()
 
             if event_start >= event_end:
-                raise ValueError("Invalid event time range")
+                raise ValueError(
+                    "Invalid event time range"
+                )
 
         except (KeyError, ValueError, TypeError):
             return {
@@ -151,7 +191,10 @@ def check_availability(
                 "message": "Invalid event time."
             }
 
-        if start_time < event_end and end_time > event_start:
+        if (
+            start_time < event_end
+            and end_time > event_start
+        ):
             conflicts.append(event)
 
     return {
@@ -161,7 +204,9 @@ def check_availability(
     }
 
 
-
+# ---------------------------------
+# Tool 3: evaluate_reschedule
+# ---------------------------------
 
 def evaluate_reschedule(
     calendar: dict,
@@ -170,15 +215,16 @@ def evaluate_reschedule(
     end: str
 ) -> dict:
     """
-    Evaluate whether flexible events can be moved to make
-    a requested time slot available.
+    Evaluate whether flexible events can be moved
+    to make a requested time slot available.
 
-    This tool only suggests changes. It does not modify
-    the original calendar.
+    This tool only suggests changes.
+    It does not modify the original calendar.
     """
-    from datetime import datetime, timedelta
 
-    availability = check_availability(calendar, day, start, end)
+    availability = check_availability(
+        calendar, day, start, end
+    )
 
     if availability["status"] != "success":
         return availability
@@ -187,30 +233,51 @@ def evaluate_reschedule(
         return {
             "status": "success",
             "possible": True,
-            "message": "Requested time slot is already available.",
+            "message": (
+                "Requested time slot is already available."
+            ),
             "suggestions": []
         }
 
     conflicts = availability["conflicts"]
 
-    if any(event.get("fixed") is not False for event in conflicts):
+    if any(
+        event.get("fixed") is not False
+        for event in conflicts
+    ):
         return {
             "status": "success",
             "possible": False,
-            "message": "A fixed event blocks the requested time slot.",
+            "message": (
+                "A fixed event blocks the requested time slot."
+            ),
             "suggestions": []
         }
 
-    requested_start = datetime.strptime(start, "%H:%M")
-    requested_end = datetime.strptime(end, "%H:%M")
+    requested_start = datetime.strptime(
+        start, "%H:%M"
+    )
+
+    requested_end = datetime.strptime(
+        end, "%H:%M"
+    )
 
     suggestions = []
-    reserved_slots = [(requested_start, requested_end)]
+
+    reserved_slots = [
+        (requested_start, requested_end)
+    ]
 
     for event in conflicts:
         try:
-            event_start = datetime.strptime(event["start"], "%H:%M")
-            event_end = datetime.strptime(event["end"], "%H:%M")
+            event_start = datetime.strptime(
+                event["start"], "%H:%M"
+            )
+
+            event_end = datetime.strptime(
+                event["end"], "%H:%M"
+            )
+
         except (KeyError, ValueError, TypeError):
             return {
                 "status": "error",
@@ -221,33 +288,52 @@ def evaluate_reschedule(
         duration = event_end - event_start
         found = False
 
-        candidate = datetime.strptime("08:00", "%H:%M")
-        workday_end = datetime.strptime("20:00", "%H:%M")
+        candidate = datetime.strptime(
+            "08:00", "%H:%M"
+        )
+
+        workday_end = datetime.strptime(
+            "20:00", "%H:%M"
+        )
 
         while candidate + duration <= workday_end:
             candidate_end = candidate + duration
-            candidate_start_str = candidate.strftime("%H:%M")
-            candidate_end_str = candidate_end.strftime("%H:%M")
+
+            candidate_start_str = (
+                candidate.strftime("%H:%M")
+            )
+
+            candidate_end_str = (
+                candidate_end.strftime("%H:%M")
+            )
 
             result = check_availability(
-                calendar, day, candidate_start_str, candidate_end_str
+                calendar,
+                day,
+                candidate_start_str,
+                candidate_end_str
             )
 
             if result["status"] != "success":
                 return result
 
             other_conflicts = [
-                item for item in result["conflicts"]
+                item
+                for item in result["conflicts"]
                 if item is not event
             ]
 
             overlaps_reserved = any(
                 candidate < reserved_end
                 and candidate_end > reserved_start
-                for reserved_start, reserved_end in reserved_slots
+                for reserved_start, reserved_end
+                in reserved_slots
             )
 
-            if not other_conflicts and not overlaps_reserved:
+            if (
+                not other_conflicts
+                and not overlaps_reserved
+            ):
                 suggestions.append({
                     "event_id": event.get("id"),
                     "title": event.get("title"),
@@ -257,7 +343,11 @@ def evaluate_reschedule(
                     "new_start": candidate_start_str,
                     "new_end": candidate_end_str
                 })
-                reserved_slots.append((candidate, candidate_end))
+
+                reserved_slots.append(
+                    (candidate, candidate_end)
+                )
+
                 found = True
                 break
 
@@ -267,19 +357,25 @@ def evaluate_reschedule(
             return {
                 "status": "success",
                 "possible": False,
-                "message": "No suitable alternative was found.",
+                "message": (
+                    "No suitable alternative was found."
+                ),
                 "suggestions": []
             }
 
     return {
         "status": "success",
         "possible": True,
-        "message": "Rescheduling suggestions are available.",
+        "message": (
+            "Rescheduling suggestions are available."
+        ),
         "suggestions": suggestions
     }
 
 
-
+# ---------------------------------
+# Tool 4: save_calendar_changes
+# ---------------------------------
 
 def save_calendar_changes(
     calendar: dict,
@@ -290,24 +386,12 @@ def save_calendar_changes(
     user_approved: bool = False
 ) -> dict:
     """
-    Save an approved change to a flexible calendar event.
-
-    Input:
-        calendar: Current calendar data.
-        event_id: ID of the event to move.
-        new_day: Proposed day.
-        new_start: Proposed start time.
-        new_end: Proposed end time.
-        user_approved: Explicit user confirmation.
-
-    Output:
-        Status and updated calendar, or an error.
+    Save an approved change to a flexible event.
 
     The original calendar is not modified.
+    Explicit user approval is required.
     """
-    from copy import deepcopy
 
-    # Never save changes without explicit approval.
     if user_approved is not True:
         return {
             "status": "error",
@@ -321,12 +405,14 @@ def save_calendar_changes(
         return {
             "status": "error",
             "error_type": "INVALID_DATA",
-            "message": "Calendar must contain an events list."
+            "message": (
+                "Calendar must contain an events list."
+            )
         }
 
-    # Find the event to update.
     matching_events = [
-        event for event in calendar["events"]
+        event
+        for event in calendar["events"]
         if isinstance(event, dict)
         and event.get("id") == event_id
     ]
@@ -335,12 +421,13 @@ def save_calendar_changes(
         return {
             "status": "error",
             "error_type": "EVENT_NOT_FOUND",
-            "message": "Event ID was not found or is not unique."
+            "message": (
+                "Event ID was not found or is not unique."
+            )
         }
 
     event = matching_events[0]
 
-    # Fixed events cannot be moved.
     if event.get("fixed") is not False:
         return {
             "status": "error",
@@ -348,9 +435,9 @@ def save_calendar_changes(
             "message": "A fixed event cannot be moved."
         }
 
-    # Check the proposed time against all other events.
     other_events = [
-        item for item in calendar["events"]
+        item
+        for item in calendar["events"]
         if item is not event
     ]
 
@@ -368,10 +455,12 @@ def save_calendar_changes(
         return {
             "status": "error",
             "error_type": "TIME_CONFLICT",
-            "message": "The proposed time conflicts with another event."
+            "message": (
+                "The proposed time conflicts "
+                "with another event."
+            )
         }
 
-    # Update a copy, not the original calendar.
     updated_calendar = deepcopy(calendar)
 
     for item in updated_calendar["events"]:
@@ -383,6 +472,8 @@ def save_calendar_changes(
 
     return {
         "status": "success",
-        "message": "Calendar change approved and applied.",
+        "message": (
+            "Calendar change approved and applied."
+        ),
         "calendar": updated_calendar
     }
