@@ -34,12 +34,30 @@ class TimePilotAgent:
         self.max_steps = max_steps
 
     def start_session(self, session_id, file_path):
-        """Load a calendar into a new independent session."""
+        """
+        Load a calendar into an independent session.
+
+        Record a trace when calendar loading fails.
+        The calendar tool handles its own retry logic.
+        """
 
         result = read_week_calendar(file_path)
 
         if result["status"] != "success":
-            return result
+            trace_entry = {
+                "step": 1,
+                "tool": "read_week_calendar",
+                "status": "error",
+                "result": deepcopy(result)
+            }
+
+            return {
+                "status": "error",
+                "message": "Calendar loading failed. Session not started.",
+                "steps": 1,
+                "trace": [trace_entry],
+                "result": deepcopy(result)
+            }
 
         return self.state.create_session(
             session_id, result["calendar"]
@@ -77,7 +95,7 @@ class TimePilotAgent:
             }
 
             if result is not None:
-                response["result"] = result
+                response["result"] = deepcopy(result)
 
             self.state.add_history(
                 session_id,
@@ -110,14 +128,17 @@ class TimePilotAgent:
         calendar = session_result["calendar"]
         action = request.get("action")
 
-        if action not in {"check", "reschedule", "apply_change"}:
+        if action not in {
+            "check",
+            "reschedule",
+            "apply_change"
+        }:
             return finish(
                 "error",
                 "Unsupported scheduling action."
             )
 
-        # Tool 1: Session calendar has already been loaded.
-        # Its initial loading used read_week_calendar.
+        # Tool 1 was called during session initialization.
 
         if action in {"check", "reschedule"}:
             availability = check_availability(
@@ -126,6 +147,7 @@ class TimePilotAgent:
                 request.get("start"),
                 request.get("end")
             )
+
             record("check_availability", availability)
 
             if availability["status"] != "success":
@@ -161,6 +183,7 @@ class TimePilotAgent:
                 request.get("start"),
                 request.get("end")
             )
+
             record("evaluate_reschedule", suggestions)
 
             if suggestions["status"] != "success":
@@ -184,6 +207,7 @@ class TimePilotAgent:
             )
 
         # Tool 4: Apply an explicitly approved change.
+
         if action == "apply_change":
             if request.get("user_approved") is not True:
                 return finish(
@@ -205,6 +229,7 @@ class TimePilotAgent:
                 new_end=request.get("new_end"),
                 user_approved=True
             )
+
             record("save_calendar_changes", result)
 
             if result["status"] != "success":
@@ -215,7 +240,8 @@ class TimePilotAgent:
                 )
 
             update_result = self.state.update_calendar(
-                session_id, result["calendar"]
+                session_id,
+                result["calendar"]
             )
 
             if update_result["status"] != "success":
