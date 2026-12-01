@@ -234,3 +234,47 @@ def test_agent_sessions_are_isolated(tmp_path):
 
     assert updated_a["events"][1]["start"] == "14:00"
     assert unchanged_b["events"][1]["start"] == "12:00"
+
+
+
+# ---------------------------------
+# Test 8: Temporary calendar read failure
+# ---------------------------------
+
+def test_agent_handles_temporary_calendar_failure(tmp_path, monkeypatch):
+    """Two temporary read failures must stop session creation safely."""
+
+    from pathlib import Path
+
+    file_path = tmp_path / "calendar.json"
+    file_path.write_text(
+        json.dumps({"events": []}),
+        encoding="utf-8"
+    )
+
+    attempts = {"count": 0}
+
+    def simulate_temporary_failure(self, *args, **kwargs):
+        attempts["count"] += 1
+        raise OSError("Temporary file access failure")
+
+    monkeypatch.setattr(
+        Path,
+        "open",
+        simulate_temporary_failure
+    )
+
+    agent = TimePilotAgent()
+    result = agent.start_session("failure_session", str(file_path))
+
+    assert result["status"] == "error"
+    assert result["steps"] == 1
+    assert result["result"]["error_type"] == "READ_ERROR"
+    assert result["result"]["attempts"] == 2
+    assert result["trace"][0]["tool"] == "read_week_calendar"
+    assert result["trace"][0]["status"] == "error"
+    assert attempts["count"] == 2
+
+    # The failed session must not be created.
+    assert agent.state.get_calendar("failure_session")["status"] == "error"
+
