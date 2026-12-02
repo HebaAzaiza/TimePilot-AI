@@ -1,15 +1,81 @@
 
-"""
-TimePilot AI - Tools
 
-This module contains the scheduling tools used by TimePilot AI.
-
-Tools:
-1. read_week_calendar
-2. check_availability
-3. evaluate_reschedule
-4. save_calendar_changes
 """
+TimePilot AI - Scheduling Tool Contracts
+
+All tools return JSON-serializable Python dictionaries.
+A successful response contains "status": "success".
+An unsuccessful response contains "status": "error",
+an "error_type", and a descriptive "message".
+
+Tool 1: read_week_calendar
+Description: Load a weekly calendar from a local JSON file.
+Input schema:
+    file_path: str
+Output schema:
+    Success: {status: str, calendar: dict}
+    Error: {status: str, error_type: str, message: str}
+    A temporary READ_ERROR also includes:
+        retryable: bool, attempts: int
+Permissions: Read-only file access.
+Failure handling: Retry a temporary read error once.
+
+Tool 2: check_availability
+Description: Check a time slot for calendar conflicts.
+Input schema:
+    calendar: dict
+    day: str
+    start: str (HH:MM)
+    end: str (HH:MM)
+Output schema:
+    Success: {
+        status: str,
+        available: bool,
+        conflicts: list
+    }
+    Error: {status: str, error_type: str, message: str}
+Permissions: Read-only calendar operation.
+
+Tool 3: evaluate_reschedule
+Description: Suggest alternative times for flexible events.
+Input schema:
+    calendar: dict
+    day: str
+    start: str (HH:MM)
+    end: str (HH:MM)
+Output schema:
+    Success: {
+        status: str,
+        possible: bool,
+        message: str,
+        suggestions: list
+    }
+    Error: {status: str, error_type: str, message: str}
+Permissions: Suggestions only; no calendar modification.
+
+Tool 4: save_calendar_changes
+Description: Apply an approved change to a flexible event.
+Input schema:
+    calendar: dict
+    event_id: identifier
+    new_day: str
+    new_start: str (HH:MM)
+    new_end: str (HH:MM)
+    user_approved: bool
+Output schema:
+    Success: {
+        status: str,
+        message: str,
+        calendar: dict
+    }
+    Error: {status: str, error_type: str, message: str}
+Permissions:
+    Explicit user approval is required.
+    Fixed events cannot be moved.
+    Conflicting changes are rejected.
+    The original calendar remains unchanged.
+"""
+
 
 import json
 from pathlib import Path
