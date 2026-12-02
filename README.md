@@ -58,7 +58,7 @@ Run all tests:
 python -m pytest tests/ -v
 ```
 
-At the time of preparation, 24 automated tests passed.
+At the time of preparation, 27 automated tests passed.
 
 ## Project Structure
 
