@@ -1,482 +1,238 @@
-"""
-TimePilot AI - Scheduling Tool Contracts
+"""TimePilot AI scheduling tools (deterministic mock, local JSON).
 
-All tools return JSON-serializable Python dictionaries.
-A successful response contains "status": "success".
-An unsuccessful response contains "status": "error", an "error_type",
-and a descriptive "message".
+All tools return JSON-serializable dictionaries. Invalid inputs are permanent
+errors; transient failures are retryable. Read-only operations retry at most
+once. Mutating operations are never automatically retried.
 
-Tool 1: read_week_calendar
-Description: Load a weekly calendar from a local JSON file.
-Input schema: file_path: str or pathlib.Path
-Output schema:
-    Success: {status: str, calendar: dict}
-    Error: {status: str, error_type: str, message: str}
-    A temporary READ_ERROR also includes retryable: bool, attempts: int.
-Permissions: Read-only file access.
-Failure handling: Retry a temporary read error once.
+Timeout policy: cooperative elapsed-time budgets. Checks run before/after
+operations and inside scheduling searches. These checks do NOT forcibly
+interrupt a blocked OS file read or an arbitrary blocking Python call.
 
-Tool 2: check_availability
-Description: Check a time slot for calendar conflicts.
-Input schema: calendar: dict, day: str, start: str (HH:MM), end: str (HH:MM)
-Output schema:
-    Success: {status: str, available: bool, conflicts: list}
-    Error: {status: str, error_type: str, message: str}
-Permissions: Read-only calendar operation.
-
-Tool 3: evaluate_reschedule
-Description: Suggest alternative times for flexible events.
-Input schema: calendar: dict, day: str, start: str (HH:MM), end: str (HH:MM)
-Output schema:
-    Success: {status: str, possible: bool, message: str, suggestions: list}
-    Error: {status: str, error_type: str, message: str}
-Permissions: Suggestions only; no calendar modification.
-
-Tool 4: save_calendar_changes
-Description: Apply an approved change to a flexible event.
-Input schema:
-    calendar: dict, event_id: str or int, new_day: str,
-    new_start: str (HH:MM), new_end: str (HH:MM), user_approved: bool
-Output schema:
-    Success: {status: str, message: str, calendar: dict}
-    Error: {status: str, error_type: str, message: str}
-Permissions:
-    Explicit user approval is required.
-    Fixed events cannot be moved.
-    Conflicting changes are rejected.
-    The original calendar remains unchanged.
-
-Limitations:
-    Only file-reading errors are retried.
-    No explicit execution timeout is implemented.
-    Approval is represented by a boolean, not a plan-bound approval token.
-    Temporary OSError handling is included for the three in-memory tools,
-    but it does not imply that those tools have automatic retries.
+Approval uses a boolean, not a plan-bound token (proposal-level limitation).
 """
 
 import json
-from pathlib import Path
-from datetime import datetime, timedelta
+import time
 from copy import deepcopy
+from datetime import datetime, timedelta
+from pathlib import Path
+
+VALID_DAYS = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
+TOOL_TIMEOUT_SECONDS = 5.0
+MAX_READ_ATTEMPTS = 2
 
 
-# ---------------------------------
-# Shared validation helpers
-# ---------------------------------
+def _error(kind, message, **extra):
+    return {"status": "error", "error_type": kind, "message": message, **extra}
 
-VALID_DAYS = {
-    "Monday", "Tuesday", "Wednesday",
-    "Thursday", "Friday", "Saturday", "Sunday"
-}
+
+def _deadline():
+    return time.monotonic() + TOOL_TIMEOUT_SECONDS
+
+
+def _expired(deadline):
+    return time.monotonic() >= deadline
+
+
+def _timeout():
+    return _error("TIMEOUT", "Tool execution exceeded the configured time budget.", retryable=True)
+
+
+def _temporary(message, attempts=1):
+    return _error("TEMPORARY_ERROR", message, retryable=True, attempts=attempts)
 
 
 def _parse_time(value):
-    """Parse a strict HH:MM time string."""
-    if not isinstance(value, str):
-        raise ValueError("Time must be a string.")
-
-    if (
-        len(value) != 5
-        or value[2] != ":"
-        or not value[:2].isdigit()
-        or not value[3:].isdigit()
-    ):
+    if not isinstance(value, str) or len(value) != 5 or value[2] != ":" or not value[:2].isascii() or not value[:2].isdigit() or not value[3:].isascii() or not value[3:].isdigit():
         raise ValueError("Time must use HH:MM format.")
-
     return datetime.strptime(value, "%H:%M").time()
 
 
-# ---------------------------------
-# Tool 1: read_week_calendar
-# ---------------------------------
-
 def read_week_calendar(file_path: str) -> dict:
-    """Read a weekly calendar; retry a temporary file read error once."""
+    """Read a local calendar. Retry a transient OSError once; no write permission."""
+    deadline = _deadline()
+    if not isinstance(file_path, (str, Path)):
+        return _error("INVALID_PATH", "Invalid calendar file path.")
     try:
-        if not isinstance(file_path, (str, Path)):
-            return {
-                "status": "error",
-                "error_type": "INVALID_PATH",
-                "message": "Invalid calendar file path."
-            }
-
         path = Path(file_path)
-
         if not path.is_file():
-            return {
-                "status": "error",
-                "error_type": "FILE_NOT_FOUND",
-                "message": "Calendar file was not found."
-            }
-
-        for attempt in range(2):
+            return _error("FILE_NOT_FOUND", "Calendar file was not found.")
+        for attempt in range(1, MAX_READ_ATTEMPTS + 1):
+            if _expired(deadline):
+                return _timeout()
             try:
                 with path.open("r", encoding="utf-8") as file:
                     calendar = json.load(file)
+                if _expired(deadline):
+                    return _timeout()
                 break
             except OSError:
-                if attempt == 1:
-                    return {
-                        "status": "error",
-                        "error_type": "READ_ERROR",
-                        "retryable": True,
-                        "attempts": 2,
-                        "message": "Could not read the calendar after retry."
-                    }
-
+                if _expired(deadline):
+                    return _timeout()
+                if attempt == MAX_READ_ATTEMPTS:
+                    return _error("READ_ERROR", "Could not read the calendar after retry.", retryable=True, attempts=attempt)
         if not isinstance(calendar, dict):
-            return {
-                "status": "error",
-                "error_type": "INVALID_DATA",
-                "message": "Calendar must be a JSON object."
-            }
-
+            return _error("INVALID_DATA", "Calendar must be a JSON object.")
         if not isinstance(calendar.get("events"), list):
-            return {
-                "status": "error",
-                "error_type": "INVALID_DATA",
-                "message": "Calendar must contain an events list."
-            }
-
+            return _error("INVALID_DATA", "Calendar must contain an events list.")
         return {"status": "success", "calendar": calendar}
-
     except json.JSONDecodeError:
-        return {
-            "status": "error",
-            "error_type": "INVALID_JSON",
-            "message": "Calendar file contains invalid JSON."
-        }
+        return _error("INVALID_JSON", "Calendar file contains invalid JSON.")
     except (OSError, TypeError, ValueError):
-        return {
-            "status": "error",
-            "error_type": "INVALID_PATH",
-            "message": "Invalid calendar file path."
-        }
+        return _error("INVALID_PATH", "Invalid calendar file path.")
 
 
-# ---------------------------------
-# Tool 2: check_availability
-# ---------------------------------
-
-def check_availability(
-    calendar: dict,
-    day: str,
-    start: str,
-    end: str
-) -> dict:
-    """Check whether a requested time slot is available."""
+def _availability_once(calendar, day, start, end, deadline):
+    if _expired(deadline):
+        return _timeout()
     if not isinstance(day, str) or day not in VALID_DAYS:
-        return {
-            "status": "error",
-            "error_type": "INVALID_DAY",
-            "message": "Invalid day."
-        }
-
+        return _error("INVALID_DAY", "Invalid day.")
     try:
-        start_time = _parse_time(start)
-        end_time = _parse_time(end)
-
+        start_time, end_time = _parse_time(start), _parse_time(end)
         if start_time >= end_time:
             raise ValueError("Invalid time range.")
     except (ValueError, TypeError):
-        return {
-            "status": "error",
-            "error_type": "INVALID_TIME",
-            "message": "Invalid start or end time."
-        }
-    except OSError:
-        return {
-            "status": "error",
-            "error_type": "TEMPORARY_ERROR",
-            "retryable": True,
-            "message": "Temporary failure while checking availability."
-        }
-
-    if (
-        not isinstance(calendar, dict)
-        or not isinstance(calendar.get("events"), list)
-    ):
-        return {
-            "status": "error",
-            "error_type": "INVALID_DATA",
-            "message": "Calendar must contain an events list."
-        }
-
+        return _error("INVALID_TIME", "Invalid start or end time.")
+    if not isinstance(calendar, dict) or not isinstance(calendar.get("events"), list):
+        return _error("INVALID_DATA", "Calendar must contain an events list.")
     conflicts = []
-
     for event in calendar["events"]:
+        if _expired(deadline):
+            return _timeout()
         if not isinstance(event, dict):
-            return {
-                "status": "error",
-                "error_type": "INVALID_DATA",
-                "message": "Invalid calendar event."
-            }
-
+            return _error("INVALID_DATA", "Invalid calendar event.")
         if event.get("day") != day:
             continue
-
         try:
-            event_start = _parse_time(event["start"])
-            event_end = _parse_time(event["end"])
-
+            event_start, event_end = _parse_time(event["start"]), _parse_time(event["end"])
             if event_start >= event_end:
                 raise ValueError("Invalid event time range.")
         except (KeyError, ValueError, TypeError):
-            return {
-                "status": "error",
-                "error_type": "INVALID_DATA",
-                "message": "Invalid event time."
-            }
-        except OSError:
-            return {
-                "status": "error",
-                "error_type": "TEMPORARY_ERROR",
-                "retryable": True,
-                "message": "Temporary failure while checking event times."
-            }
-
+            return _error("INVALID_DATA", "Invalid event time.")
         if start_time < event_end and end_time > event_start:
             conflicts.append(event)
-
-    return {
-        "status": "success",
-        "available": len(conflicts) == 0,
-        "conflicts": conflicts
-    }
+    if _expired(deadline):
+        return _timeout()
+    return {"status": "success", "available": not conflicts, "conflicts": conflicts}
 
 
-# ---------------------------------
-# Tool 3: evaluate_reschedule
-# ---------------------------------
+def check_availability(calendar: dict, day: str, start: str, end: str) -> dict:
+    """Read-only availability check, with one retry for temporary OSError."""
+    deadline = _deadline()
+    for attempt in (1, 2):
+        try:
+            return _availability_once(calendar, day, start, end, deadline)
+        except OSError:
+            if _expired(deadline):
+                return _timeout()
+            if attempt == 2:
+                return _temporary("Temporary failure while checking availability.", attempts=2)
+    return _timeout()
 
-def evaluate_reschedule(
-    calendar: dict,
-    day: str,
-    start: str,
-    end: str
-) -> dict:
-    """Suggest alternative times without modifying the original calendar."""
-    try:
-        availability = check_availability(calendar, day, start, end)
-    except OSError:
-        return {
-            "status": "error",
-            "error_type": "TEMPORARY_ERROR",
-            "retryable": True,
-            "message": "Temporary failure while evaluating rescheduling."
-        }
 
+def _reschedule_once(calendar, day, start, end, deadline):
+    if _expired(deadline):
+        return _timeout()
+    availability = check_availability(calendar, day, start, end)
     if availability["status"] != "success":
         return availability
-
     if availability["available"]:
-        return {
-            "status": "success",
-            "possible": True,
-            "message": "Requested time slot is already available.",
-            "suggestions": []
-        }
-
+        return {"status": "success", "possible": True, "message": "Requested time slot is already available.", "suggestions": []}
     conflicts = availability["conflicts"]
-
     if any(event.get("fixed") is not False for event in conflicts):
-        return {
-            "status": "success",
-            "possible": False,
-            "message": "A fixed event blocks the requested time slot.",
-            "suggestions": []
-        }
-
+        return {"status": "success", "possible": False, "message": "A fixed event blocks the requested time slot.", "suggestions": []}
     requested_start = datetime.strptime(start, "%H:%M")
     requested_end = datetime.strptime(end, "%H:%M")
-
     suggestions = []
     reserved_slots = [(requested_start, requested_end)]
-
     for event in conflicts:
+        if _expired(deadline):
+            return _timeout()
         try:
             event_start = datetime.strptime(event["start"], "%H:%M")
             event_end = datetime.strptime(event["end"], "%H:%M")
         except (KeyError, ValueError, TypeError):
-            return {
-                "status": "error",
-                "error_type": "INVALID_DATA",
-                "message": "Invalid event time."
-            }
-
+            return _error("INVALID_DATA", "Invalid event time.")
         duration = event_end - event_start
-        found = False
         candidate = datetime.strptime("08:00", "%H:%M")
         workday_end = datetime.strptime("20:00", "%H:%M")
-
+        found = False
         while candidate + duration <= workday_end:
+            if _expired(deadline):
+                return _timeout()
             candidate_end = candidate + duration
             candidate_start_str = candidate.strftime("%H:%M")
             candidate_end_str = candidate_end.strftime("%H:%M")
-
-            try:
-                result = check_availability(
-                    calendar, day, candidate_start_str, candidate_end_str
-                )
-            except OSError:
-                return {
-                    "status": "error",
-                    "error_type": "TEMPORARY_ERROR",
-                    "retryable": True,
-                    "message": "Temporary failure while checking alternatives."
-                }
-
+            result = check_availability(calendar, day, candidate_start_str, candidate_end_str)
             if result["status"] != "success":
                 return result
-
-            other_conflicts = [
-                item for item in result["conflicts"] if item is not event
-            ]
-
-            overlaps_reserved = any(
-                candidate < reserved_end and candidate_end > reserved_start
-                for reserved_start, reserved_end in reserved_slots
-            )
-
+            other_conflicts = [item for item in result["conflicts"] if item is not event]
+            overlaps_reserved = any(candidate < r_end and candidate_end > r_start for r_start, r_end in reserved_slots)
             if not other_conflicts and not overlaps_reserved:
-                suggestions.append({
-                    "event_id": event.get("id"),
-                    "title": event.get("title"),
-                    "day": day,
-                    "old_start": event["start"],
-                    "old_end": event["end"],
-                    "new_start": candidate_start_str,
-                    "new_end": candidate_end_str
-                })
+                suggestions.append({"event_id": event.get("id"), "title": event.get("title"), "day": day, "old_start": event["start"], "old_end": event["end"], "new_start": candidate_start_str, "new_end": candidate_end_str})
                 reserved_slots.append((candidate, candidate_end))
                 found = True
                 break
-
             candidate += timedelta(minutes=30)
-
         if not found:
-            return {
-                "status": "success",
-                "possible": False,
-                "message": "No suitable alternative was found.",
-                "suggestions": []
-            }
-
-    return {
-        "status": "success",
-        "possible": True,
-        "message": "Rescheduling suggestions are available.",
-        "suggestions": suggestions
-    }
+            return {"status": "success", "possible": False, "message": "No suitable alternative was found.", "suggestions": []}
+    if _expired(deadline):
+        return _timeout()
+    return {"status": "success", "possible": True, "message": "Rescheduling suggestions are available.", "suggestions": suggestions}
 
 
-# ---------------------------------
-# Tool 4: save_calendar_changes
-# ---------------------------------
+def evaluate_reschedule(calendar: dict, day: str, start: str, end: str) -> dict:
+    """Suggest moves without mutation; retry unexpected transient OSError once."""
+    deadline = _deadline()
+    for attempt in (1, 2):
+        try:
+            return _reschedule_once(calendar, day, start, end, deadline)
+        except OSError:
+            if _expired(deadline):
+                return _timeout()
+            if attempt == 2:
+                return _temporary("Temporary failure while evaluating rescheduling.", attempts=2)
+    return _timeout()
 
-def save_calendar_changes(
-    calendar: dict,
-    event_id,
-    new_day: str,
-    new_start: str,
-    new_end: str,
-    user_approved: bool = False
-) -> dict:
-    """Apply an approved change to a flexible event; do not mutate input."""
+
+def save_calendar_changes(calendar: dict, event_id, new_day: str, new_start: str, new_end: str, user_approved: bool = False) -> dict:
+    """Apply an approved move to a deep copy; never automatically retry writes."""
+    deadline = _deadline()
     if user_approved is not True:
-        return {
-            "status": "error",
-            "error_type": "APPROVAL_REQUIRED",
-            "message": "User approval is required."
-        }
-
-    if (
-        not isinstance(calendar, dict)
-        or not isinstance(calendar.get("events"), list)
-    ):
-        return {
-            "status": "error",
-            "error_type": "INVALID_DATA",
-            "message": "Calendar must contain an events list."
-        }
-
-    if (
-        not isinstance(event_id, (str, int))
-        or isinstance(event_id, bool)
-        or event_id == ""
-    ):
-        return {
-            "status": "error",
-            "error_type": "INVALID_EVENT_ID",
-            "message": "Invalid event identifier."
-        }
-
-    matching_events = [
-        event for event in calendar["events"]
-        if isinstance(event, dict) and event.get("id") == event_id
-    ]
-
+        return _error("APPROVAL_REQUIRED", "User approval is required.")
+    if not isinstance(calendar, dict) or not isinstance(calendar.get("events"), list):
+        return _error("INVALID_DATA", "Calendar must contain an events list.")
+    if not isinstance(event_id, (str, int)) or isinstance(event_id, bool) or event_id == "":
+        return _error("INVALID_EVENT_ID", "Invalid event identifier.")
+    matching_events = [event for event in calendar["events"] if isinstance(event, dict) and event.get("id") == event_id]
     if len(matching_events) != 1:
-        return {
-            "status": "error",
-            "error_type": "EVENT_NOT_FOUND",
-            "message": "Event ID was not found or is not unique."
-        }
-
+        return _error("EVENT_NOT_FOUND", "Event ID was not found or is not unique.")
     event = matching_events[0]
-
     if event.get("fixed") is not False:
-        return {
-            "status": "error",
-            "error_type": "FIXED_EVENT",
-            "message": "A fixed event cannot be moved."
-        }
-
-    other_events = [
-        item for item in calendar["events"] if item is not event
-    ]
-
+        return _error("FIXED_EVENT", "A fixed event cannot be moved.")
+    if _expired(deadline):
+        return _timeout()
+    other_events = [item for item in calendar["events"] if item is not event]
     try:
-        availability = check_availability(
-            {"events": other_events}, new_day, new_start, new_end
-        )
+        availability = check_availability({"events": other_events}, new_day, new_start, new_end)
     except OSError:
-        return {
-            "status": "error",
-            "error_type": "TEMPORARY_ERROR",
-            "retryable": True,
-            "message": "Temporary failure while checking the proposed change."
-        }
-
+        return _temporary("Temporary failure while checking the proposed change.")
     if availability["status"] != "success":
         return availability
-
     if not availability["available"]:
-        return {
-            "status": "error",
-            "error_type": "TIME_CONFLICT",
-            "message": "The proposed time conflicts with another event."
-        }
-
+        return _error("TIME_CONFLICT", "The proposed time conflicts with another event.")
+    if _expired(deadline):
+        return _timeout()
     try:
         updated_calendar = deepcopy(calendar)
     except OSError:
-        return {
-            "status": "error",
-            "error_type": "TEMPORARY_ERROR",
-            "retryable": True,
-            "message": "Temporary failure while preparing calendar changes."
-        }
-
+        return _temporary("Temporary failure while preparing calendar changes.")
+    if _expired(deadline):
+        return _timeout()
     for item in updated_calendar["events"]:
-        if item.get("id") == event_id:
-            item["day"] = new_day
-            item["start"] = new_start
-            item["end"] = new_end
+        if _expired(deadline):
+            return _timeout()
+        if isinstance(item, dict) and item.get("id") == event_id:
+            item["day"], item["start"], item["end"] = new_day, new_start, new_end
             break
-
-    return {
-        "status": "success",
-        "message": "Calendar change approved and applied.",
-        "calendar": updated_calendar
-    }
+    return {"status": "success", "message": "Calendar change approved and applied.", "calendar": updated_calendar}
