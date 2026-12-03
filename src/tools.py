@@ -1,5 +1,4 @@
 
-
 """
 TimePilot AI - Scheduling Tool Contracts
 
@@ -74,13 +73,45 @@ Permissions:
     Fixed events cannot be moved.
     Conflicting changes are rejected.
     The original calendar remains unchanged.
-"""
 
+Limitations:
+    Only file-reading errors are retried.
+    No explicit execution timeout is implemented.
+    Approval is represented by a boolean, not a
+    plan-bound approval token.
+"""
 
 import json
 from pathlib import Path
 from datetime import datetime, timedelta
 from copy import deepcopy
+
+
+# ---------------------------------
+# Shared validation helpers
+# ---------------------------------
+
+VALID_DAYS = {
+    "Monday", "Tuesday", "Wednesday",
+    "Thursday", "Friday", "Saturday", "Sunday"
+}
+
+
+def _parse_time(value):
+    """Parse a strict HH:MM time string."""
+
+    if not isinstance(value, str):
+        raise ValueError("Time must be a string.")
+
+    if (
+        len(value) != 5
+        or value[2] != ":"
+        or not value[:2].isdigit()
+        or not value[3:].isdigit()
+    ):
+        raise ValueError("Time must use HH:MM format.")
+
+    return datetime.strptime(value, "%H:%M").time()
 
 
 # ---------------------------------
@@ -93,16 +124,16 @@ def read_week_calendar(file_path: str) -> dict:
 
     A temporary file reading error triggers one retry.
     Missing files and invalid JSON are not retried.
-
-    Input:
-        file_path: Path to the calendar file.
-
-    Output:
-        Structured dictionary with status and calendar data,
-        or an error description.
     """
 
     try:
+        if not isinstance(file_path, (str, Path)):
+            return {
+                "status": "error",
+                "error_type": "INVALID_PATH",
+                "message": "Invalid calendar file path."
+            }
+
         path = Path(file_path)
 
         if not path.is_file():
@@ -142,9 +173,7 @@ def read_week_calendar(file_path: str) -> dict:
             return {
                 "status": "error",
                 "error_type": "INVALID_DATA",
-                "message": (
-                    "Calendar must contain an events list."
-                )
+                "message": "Calendar must contain an events list."
             }
 
         return {
@@ -183,12 +212,7 @@ def check_availability(
     Returns availability status and conflicting events.
     """
 
-    valid_days = {
-        "Monday", "Tuesday", "Wednesday",
-        "Thursday", "Friday", "Saturday", "Sunday"
-    }
-
-    if day not in valid_days:
+    if not isinstance(day, str) or day not in VALID_DAYS:
         return {
             "status": "error",
             "error_type": "INVALID_DAY",
@@ -196,16 +220,11 @@ def check_availability(
         }
 
     try:
-        start_time = datetime.strptime(
-            start, "%H:%M"
-        ).time()
-
-        end_time = datetime.strptime(
-            end, "%H:%M"
-        ).time()
+        start_time = _parse_time(start)
+        end_time = _parse_time(end)
 
         if start_time >= end_time:
-            raise ValueError("Invalid time range")
+            raise ValueError("Invalid time range.")
 
     except (ValueError, TypeError):
         return {
@@ -214,8 +233,9 @@ def check_availability(
             "message": "Invalid start or end time."
         }
 
-    if not isinstance(calendar, dict) or not isinstance(
-        calendar.get("events"), list
+    if (
+        not isinstance(calendar, dict)
+        or not isinstance(calendar.get("events"), list)
     ):
         return {
             "status": "error",
@@ -237,18 +257,11 @@ def check_availability(
             continue
 
         try:
-            event_start = datetime.strptime(
-                event["start"], "%H:%M"
-            ).time()
-
-            event_end = datetime.strptime(
-                event["end"], "%H:%M"
-            ).time()
+            event_start = _parse_time(event["start"])
+            event_end = _parse_time(event["end"])
 
             if event_start >= event_end:
-                raise ValueError(
-                    "Invalid event time range"
-                )
+                raise ValueError("Invalid event time range.")
 
         except (KeyError, ValueError, TypeError):
             return {
@@ -281,11 +294,9 @@ def evaluate_reschedule(
     end: str
 ) -> dict:
     """
-    Evaluate whether flexible events can be moved
-    to make a requested time slot available.
+    Suggest alternative times for flexible events.
 
-    This tool only suggests changes.
-    It does not modify the original calendar.
+    This tool does not modify the original calendar.
     """
 
     availability = check_availability(
@@ -329,7 +340,6 @@ def evaluate_reschedule(
     )
 
     suggestions = []
-
     reserved_slots = [
         (requested_start, requested_end)
     ]
@@ -432,9 +442,7 @@ def evaluate_reschedule(
     return {
         "status": "success",
         "possible": True,
-        "message": (
-            "Rescheduling suggestions are available."
-        ),
+        "message": "Rescheduling suggestions are available.",
         "suggestions": suggestions
     }
 
@@ -452,10 +460,9 @@ def save_calendar_changes(
     user_approved: bool = False
 ) -> dict:
     """
-    Save an approved change to a flexible event.
+    Apply an approved change to a flexible event.
 
     The original calendar is not modified.
-    Explicit user approval is required.
     """
 
     if user_approved is not True:
@@ -465,15 +472,25 @@ def save_calendar_changes(
             "message": "User approval is required."
         }
 
-    if not isinstance(calendar, dict) or not isinstance(
-        calendar.get("events"), list
+    if (
+        not isinstance(calendar, dict)
+        or not isinstance(calendar.get("events"), list)
     ):
         return {
             "status": "error",
             "error_type": "INVALID_DATA",
-            "message": (
-                "Calendar must contain an events list."
-            )
+            "message": "Calendar must contain an events list."
+        }
+
+    if (
+        not isinstance(event_id, (str, int))
+        or isinstance(event_id, bool)
+        or event_id == ""
+    ):
+        return {
+            "status": "error",
+            "error_type": "INVALID_EVENT_ID",
+            "message": "Invalid event identifier."
         }
 
     matching_events = [
@@ -487,9 +504,7 @@ def save_calendar_changes(
         return {
             "status": "error",
             "error_type": "EVENT_NOT_FOUND",
-            "message": (
-                "Event ID was not found or is not unique."
-            )
+            "message": "Event ID was not found or is not unique."
         }
 
     event = matching_events[0]
@@ -538,8 +553,6 @@ def save_calendar_changes(
 
     return {
         "status": "success",
-        "message": (
-            "Calendar change approved and applied."
-        ),
+        "message": "Calendar change approved and applied.",
         "calendar": updated_calendar
     }
