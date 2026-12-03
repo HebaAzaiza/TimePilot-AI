@@ -385,3 +385,80 @@ def test_calendar_retry_stops_after_two_attempts(
     assert attempts["count"] == 2
 
 
+# ---------------------------------
+# Additional temporary failure tests
+# ---------------------------------
+
+def test_availability_temporary_failure(monkeypatch):
+    """Tool 2: Handle a simulated temporary processing failure."""
+    import src.tools as tools
+
+    def temporary_failure(*args, **kwargs):
+        raise OSError("Temporary processing failure")
+
+    monkeypatch.setattr(tools, "_parse_time", temporary_failure)
+
+    result = check_availability(
+        {"events": []}, "Monday", "10:00", "11:00"
+    )
+
+    assert result["status"] == "error"
+    assert result["error_type"] == "TEMPORARY_ERROR"
+    assert result["retryable"] is True
+
+
+def test_reschedule_temporary_failure(monkeypatch):
+    """Tool 3: Handle a simulated temporary dependency failure."""
+    import src.tools as tools
+
+    def temporary_failure(*args, **kwargs):
+        raise OSError("Temporary availability failure")
+
+    monkeypatch.setattr(
+        tools, "check_availability", temporary_failure
+    )
+
+    result = evaluate_reschedule(
+        {"events": []}, "Monday", "10:00", "11:00"
+    )
+
+    assert result["status"] == "error"
+    assert result["error_type"] == "TEMPORARY_ERROR"
+    assert result["retryable"] is True
+
+
+def test_save_temporary_failure(monkeypatch):
+    """Tool 4: Handle a simulated temporary copy failure."""
+    import src.tools as tools
+
+    calendar = {
+        "events": [
+            {
+                "id": 1,
+                "title": "Study Session",
+                "day": "Monday",
+                "start": "12:00",
+                "end": "13:00",
+                "fixed": False
+            }
+        ]
+    }
+
+    def temporary_failure(*args, **kwargs):
+        raise OSError("Temporary copy failure")
+
+    monkeypatch.setattr(tools, "deepcopy", temporary_failure)
+
+    result = save_calendar_changes(
+        calendar, 1, "Monday", "14:00", "15:00",
+        user_approved=True
+    )
+
+    assert result["status"] == "error"
+    assert result["error_type"] == "TEMPORARY_ERROR"
+    assert result["retryable"] is True
+
+    # The original calendar must remain unchanged.
+    assert calendar["events"][0]["start"] == "12:00"
+
+
