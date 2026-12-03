@@ -11,20 +11,20 @@
 - **Usage period:** November–December 2026
 - **Purpose:** Assistance with understanding assignment requirements, planning the implementation, drafting and reviewing Python code, debugging, testing, and preparing documentation.
 
-ChatGPT was the only AI assistant used during the development of this milestone. The project was executed and tested using Google Colab, with source files maintained in GitHub.
+ChatGPT was the AI assistant used during the development of this milestone. The project was executed and tested using Google Colab, with source files maintained in GitHub.
 
 ## 2. Main Uses of AI Assistance
 
 | Area | How ChatGPT Was Used |
 |---|---|
-| Assignment requirements | Explaining the lecturer's instructions and identifying required deliverables |
-| Tool implementation | Assisting with the design and review of the four scheduling tools, input validation, permissions, and structured responses |
+| Assignment requirements | Explaining the lecturer's instructions, distinguishing Milestone 1 requirements from the approved project proposal, and identifying required deliverables |
+| Tool implementation | Assisting with the design and review of four scheduling tools, input validation, permissions, and structured responses |
 | State management | Assisting with session state design and isolation tests |
 | Agent execution | Assisting with the agent loop, stopping conditions, approval requirements, and execution traces |
-| Error handling | Helping investigate temporary calendar-reading failures and retry behavior |
-| Automated testing | Assisting with writing, reviewing, and debugging pytest tests |
+| Error handling | Helping investigate temporary failures, controlled retries, and cooperative timeout handling |
+| Automated testing | Assisting with writing, reviewing, and debugging pytest tests, including timeout and retry tests |
 | Context comparison | Assisting with comparing full conversation history against reduced context, including size, correctness, and information loss |
-| Documentation | Helping organize the README, milestone report, and AI usage appendix |
+| Documentation | Helping organize and update the README, milestone report, and AI usage appendix |
 
 ## 3. Representative Prompts and Requests
 
@@ -33,19 +33,21 @@ The following are paraphrased examples of the main requests made to ChatGPT, rat
 1. Explain the Milestone 1 requirements and identify which parts of the project still need to be completed.
 2. Help implement and test the scheduling tools while preventing unauthorized calendar changes.
 3. Review the agent tests and verify that separate sessions do not interfere with each other.
-4. Help simulate a temporary calendar-reading failure and document the retry behavior.
-5. Explain how to run the project and its automated tests in Google Colab.
-6. Help compare full and reduced context, including response correctness and lost information.
-7. Review the documentation against the lecturer's submission checklist.
+4. Help simulate temporary tool failures and implement safe retry behavior.
+5. Add timeout handling to the scheduling tools without changing their existing interfaces.
+6. Create automated tests for timeout detection and recovery from temporary failures.
+7. Explain how to run the project and its automated tests in Google Colab.
+8. Help compare full and reduced context, including response correctness and lost information.
+9. Review and update the documentation against the lecturer's submission checklist.
 
 ## 4. AI-Assisted Work Incorporated into the Project
 
 AI assistance was used during the development and review of:
 
-- `src/tools.py` – scheduling tools and validation logic.
+- `src/tools.py` – scheduling tools, validation logic, retry policies, and cooperative timeout handling.
 - `src/state.py` – session state management.
 - `src/agent.py` – agent execution and approval workflow.
-- `tests/` – automated tests.
+- `tests/` – automated tests, including `test_timeout_retry.py`.
 - `docs/traces/` – success and failure execution traces.
 - `docs/context_comparison.json` – context comparison results.
 - `README.md` and milestone documentation.
@@ -58,15 +60,23 @@ AI suggestions were reviewed through actual project execution and testing.
 
 The verification activities included:
 
-- Running the automated test suite in Google Colab.
-- Confirming that **27 tests passed** in the latest demonstrated run.
+- Running the automated test suite in a clean Google Colab environment.
+- Confirming that **36 out of 36 automated tests passed** (`36 passed in 0.25s`).
 - Testing the separation of two independent sessions.
 - Checking that changes to fixed events are rejected.
-- Checking that calendar changes require user approval.
-- Testing temporary calendar-reading failures and retry behavior.
-- Updating the failure trace to demonstrate a temporary read failure.
+- Checking that calendar changes require explicit user approval.
+- Testing temporary tool failures and recovery through controlled retries.
+- Testing cooperative timeout detection and safe stopping behavior.
+- Verifying that timeout handling does not mutate the original calendar.
+- Checking the failure trace for a temporary calendar-reading error.
 - Comparing full and reduced context and recording whether the scheduling result remained the same.
-- Correcting Git synchronization and documentation issues encountered during development.
+- Correcting code formatting, Git synchronization, and documentation issues encountered during development.
+
+The Colab demonstration also confirmed:
+
+- **Success trace:** `approval_required`, 2 steps.
+- **Failure trace:** `error`, 1 step.
+- **Trace verification:** `All trace checks passed!`
 
 Test results reported above refer to observed executions, not results predicted by ChatGPT.
 
@@ -76,6 +86,12 @@ The current milestone uses deterministic, rule-based agent behavior and simulate
 
 The context comparison is a limited illustrative experiment and does not establish general equivalence between full and reduced context.
 
+The timeout mechanism is cooperative: it detects exceeded time budgets at defined checkpoints but cannot forcibly interrupt a blocked operation.
+
+Retry behavior is limited to transient failures in read-only operations. Calendar changes are not automatically retried to avoid the risk of duplicate modifications.
+
+The current approval mechanism uses a boolean flag rather than a plan-bound approval token.
+
 ChatGPT assisted with development and documentation, but its suggestions were not treated as automatically correct. The submitted code, tests, and documented results remain subject to verification by the project team.
 
-**AI assistance disclosure:** ChatGPT was used as a development and learning assistant. No other AI coding assistant was used for this milestone.
+**AI assistance disclosure:** ChatGPT was used as a development and learning assistant. No other AI coding assistant was used for this milestone, according to the team's reported workflow.
