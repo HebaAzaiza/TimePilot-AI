@@ -41,7 +41,8 @@ class StateManager:
 
         self.sessions[session_id] = {
             "calendar": deepcopy(calendar),
-            "history": []
+            "history": [],
+            "pending_plan": None
         }
 
         return {"status": "success", "session_id": session_id}
@@ -85,6 +86,7 @@ class StateManager:
         self.sessions[session_id]["calendar"] = deepcopy(
             updated_calendar
         )
+        self.sessions[session_id]["pending_plan"] = None
 
         return {"status": "success"}
 
@@ -115,3 +117,18 @@ class StateManager:
                 self.sessions[session_id]["history"]
             )
         }
+
+    def set_pending_plan(self, session_id, plan):
+        """Replace the single pending plan in this session."""
+        if session_id not in self.sessions:
+            return {"status": "error", "error_type": "SESSION_NOT_FOUND"}
+        self.sessions[session_id]["pending_plan"] = deepcopy(plan)
+        return {"status": "success"}
+
+    def get_pending_plan(self, session_id):
+        if session_id not in self.sessions:
+            return {"status": "error", "error_type": "SESSION_NOT_FOUND"}
+        return {"status": "success", "plan": deepcopy(self.sessions[session_id]["pending_plan"])}
+
+    def clear_pending_plan(self, session_id):
+        return self.set_pending_plan(session_id, None)
