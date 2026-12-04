@@ -20,7 +20,7 @@ The current implementation uses rule-based decision logic rather than a live Lar
 - Check availability and detect scheduling conflicts.
 - Suggest alternative time slots for flexible events.
 - Protect fixed events from rescheduling.
-- Apply calendar changes only after explicit user approval.
+- Apply calendar changes only after explicit plan-bound user approval (`plan_id` + `approval_token`).
 - Maintain isolated calendar states and histories across sessions.
 - Handle invalid inputs and temporary tool failures.
 - Apply controlled retries to read-only operations.
@@ -82,7 +82,7 @@ python -m pytest tests/ -v
 
 The latest clean Google Colab run completed successfully:
 
-**36 passed in 0.25s**
+Run `python -m pytest tests/ -v` to obtain the current test count and results.
 
 The test suite includes:
 
@@ -144,3 +144,14 @@ Additional documentation is available in the `docs/` directory:
 - `ai_usage.md` – AI usage disclosure.
 - `context_comparison.json` – Full and reduced context comparison.
 - `traces/` – Recorded successful and failed execution traces.
+
+### Plan-bound approval example
+
+The agent returns `plan_id` and `approval_token` when `reschedule` produces suggestions.
+The caller must show the suggestion to the user and obtain explicit consent before
+sending `apply_change` with `user_approved=True`, both identifiers, and the exact
+proposed `event_id`, `new_day`, `new_start`, and `new_end`. Tokens are scoped to
+a single session, replaced by a newer proposal, and invalidated after a calendar update.
+The token is a local prototype capability, not user authentication. Do not print
+or commit actual runtime tokens. The lower-level save tool retains a boolean
+approval parameter; the agent enforces the plan binding.
