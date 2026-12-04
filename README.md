@@ -80,14 +80,14 @@ python -m pytest tests/ -v
 
 ### Test Results
 
-The latest clean Google Colab run completed successfully:
+The latest clean Google Colab run completed successfully: **44 automated tests passed**.
 
-Run `python -m pytest tests/ -v` to obtain the current test count and results.
+Run `python -m pytest tests/ -v` to reproduce the test results.
 
 The test suite includes:
 
 - 19 scheduling tool tests.
-- 8 agent workflow tests.
+- 16 agent workflow tests (including 8 plan-bound approval tests).
 - 3 state management tests.
 - 6 timeout and retry tests.
 
@@ -129,7 +129,7 @@ TimePilot-AI/
 
 - Fixed calendar events cannot be rescheduled.
 - Calendar changes require explicit user approval.
-- The current approval mechanism uses a boolean flag rather than a plan-bound approval token.
+- The agent enforces plan-bound approval using a session-specific `plan_id` and `approval_token` before applying calendar changes. The lower-level save tool retains a boolean approval parameter.
 - Approved changes update the in-memory session state and are not automatically written back to the JSON file.
 - Sessions maintain separate calendar states and histories.
 - The agent uses deterministic decision rules rather than an active LLM.
