@@ -12,6 +12,7 @@ This version uses deterministic rules, not an LLM.
 """
 
 from copy import deepcopy
+from secrets import token_urlsafe, compare_digest
 
 from src.state import StateManager
 from src.tools import (
@@ -97,12 +98,13 @@ class TimePilotAgent:
             if result is not None:
                 response["result"] = deepcopy(result)
 
+            # Never store approval tokens in the persistent session history.
+            safe_request = deepcopy(request)
+            safe_request.pop("approval_token", None)
+            safe_response = deepcopy(response)
+            safe_response.pop("approval_token", None)
             self.state.add_history(
-                session_id,
-                {
-                    "request": deepcopy(request),
-                    "response": deepcopy(response)
-                }
+                session_id, {"request": safe_request, "response": safe_response}
             )
 
             return response
@@ -137,6 +139,9 @@ class TimePilotAgent:
                 "error",
                 "Unsupported scheduling action."
             )
+
+        if steps >= self.max_steps:
+            return finish("stopped", "Maximum number of steps reached.")
 
         # Tool 1 was called during session initialization.
 
@@ -200,11 +205,23 @@ class TimePilotAgent:
                     suggestions
                 )
 
-            return finish(
+            # Only one pending proposal is valid per session.
+            plan_id = token_urlsafe(16)
+            approval_token = token_urlsafe(32)
+            self.state.set_pending_plan(session_id, {
+                "plan_id": plan_id,
+                "approval_token": approval_token,
+                "suggestions": deepcopy(suggestions["suggestions"]),
+                "calendar_snapshot": deepcopy(calendar),
+            })
+            response = finish(
                 "approval_required",
                 "Suggestions are ready. User approval is required.",
                 suggestions
             )
+            response["plan_id"] = plan_id
+            response["approval_token"] = approval_token
+            return response
 
         # Tool 4: Apply an explicitly approved change.
 
@@ -215,11 +232,27 @@ class TimePilotAgent:
                     "Explicit user approval is required."
                 )
 
-            if steps >= self.max_steps:
-                return finish(
-                    "stopped",
-                    "Maximum number of steps reached."
-                )
+            pending_result = self.state.get_pending_plan(session_id)
+            plan = pending_result.get("plan")
+            supplied_id = request.get("plan_id")
+            supplied_token = request.get("approval_token")
+            if (not plan or not isinstance(supplied_id, str)
+                    or not isinstance(supplied_token, str)
+                    or not compare_digest(supplied_id, plan["plan_id"])
+                    or not compare_digest(supplied_token, plan["approval_token"])):
+                return finish("error", "Invalid or missing plan approval.",
+                              {"status": "error", "error_type": "INVALID_APPROVAL"})
+
+            proposed = any(
+                suggestion["event_id"] == request.get("event_id")
+                and suggestion["day"] == request.get("new_day")
+                and suggestion["new_start"] == request.get("new_start")
+                and suggestion["new_end"] == request.get("new_end")
+                for suggestion in plan["suggestions"]
+            )
+            if not proposed or calendar != plan["calendar_snapshot"]:
+                return finish("error", "Approval does not match the pending proposal.",
+                              {"status": "error", "error_type": "PLAN_MISMATCH"})
 
             result = save_calendar_changes(
                 calendar=calendar,
