@@ -95,3 +95,7 @@ The current approval mechanism uses a boolean flag rather than a plan-bound appr
 ChatGPT assisted with development and documentation, but its suggestions were not treated as automatically correct. The submitted code, tests, and documented results remain subject to verification by the project team.
 
 **AI assistance disclosure:** ChatGPT was used as a development and learning assistant. No other AI coding assistant was used for this milestone, according to the team's reported workflow.
+
+## Approval enhancement (Milestone 1)
+
+The agent now issues a per-session plan ID and approval token for rescheduling proposals. The caller must confirm the exact suggested move before sending these values back. Eight additional regression tests cover token validation, replay, session isolation, plan mismatch, replacement and history redaction. The underlying tools remain deterministic.
