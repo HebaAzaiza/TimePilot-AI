@@ -61,10 +61,11 @@ AI suggestions were reviewed through actual project execution and testing.
 The verification activities included:
 
 - Running the automated test suite in a clean Google Colab environment.
-- Confirming that **36 out of 36 automated tests passed** (`36 passed in 0.25s`).
+- Confirming that **44 out of 44 automated tests passed** (`44 passed in 0.14s`).
 - Testing the separation of two independent sessions.
 - Checking that changes to fixed events are rejected.
 - Checking that calendar changes require explicit user approval.
+- Verifying plan-bound approval token validation, rejection of mismatched proposals, cross-session protection, replay prevention, and token exclusion from session history.
 - Testing temporary tool failures and recovery through controlled retries.
 - Testing cooperative timeout detection and safe stopping behavior.
 - Verifying that timeout handling does not mutate the original calendar.
@@ -82,7 +83,7 @@ Test results reported above refer to observed executions, not results predicted 
 
 ## 6. Limitations and Transparency
 
-The current milestone uses deterministic, rule-based agent behavior and simulated components rather than demonstrating a fully integrated live language model.
+The core milestone uses deterministic, rule-based agent behavior and simulated components. An optional real-model demonstration was also run successfully for a read-only availability request; this does not establish full live-model integration across all workflows.
 
 The context comparison is a limited illustrative experiment and does not establish general equivalence between full and reduced context.
 
@@ -90,7 +91,7 @@ The timeout mechanism is cooperative: it detects exceeded time budgets at define
 
 Retry behavior is limited to transient failures in read-only operations. Calendar changes are not automatically retried to avoid the risk of duplicate modifications.
 
-The current approval mechanism uses a boolean flag rather than a plan-bound approval token.
+The agent uses plan-bound approval with a session-specific `plan_id` and `approval_token`. The lower-level save tool retains a boolean approval parameter, while the agent validates the exact proposed change before applying it.
 
 ChatGPT assisted with development and documentation, but its suggestions were not treated as automatically correct. The submitted code, tests, and documented results remain subject to verification by the project team.
 
