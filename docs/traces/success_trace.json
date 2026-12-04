@@ -67,5 +67,6 @@
         }
       ]
     }
-  }
+  },
+  "note": "Agent tool trace excerpt. Runtime plan_id and approval_token are intentionally omitted to avoid committing approval credentials."
 }
