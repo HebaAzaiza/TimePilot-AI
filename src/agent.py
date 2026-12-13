@@ -15,7 +15,7 @@ from copy import deepcopy
 from secrets import token_urlsafe, compare_digest
 
 from src.state import StateManager
-from src.tools import (
+from src.validated_tools import (
     read_week_calendar,
     check_availability,
     evaluate_reschedule,
