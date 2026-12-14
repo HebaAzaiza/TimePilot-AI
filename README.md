@@ -1,176 +1,440 @@
 # TimePilot AI
 
-**Milestone 1 implementation (updated tool contracts) — preparing for Milestone 2**
+**AI Agents Course | Milestone 2 — LangGraph Agent Implementation**
 
-**Team Members:** Heba Azaiza, Sirin Suleiman
+**Team Members:** Heba Azaiza, Sirin Suleiman  
+**Program:** B.Sc. Information Systems
 
-TimePilot AI is a weekly scheduling agent prototype that helps users manage calendar events, check availability, suggest rescheduling options, and apply changes only with explicit user approval.
+TimePilot AI is a weekly scheduling agent prototype that helps users manage calendar events, check availability, identify scheduling conflicts, suggest rescheduling options, and apply changes only after explicit user approval.
 
-## Project Overview
+The project demonstrates the development of a structured scheduling agent, progressing from a deterministic tool-based workflow in Milestone 1 to a stateful LangGraph workflow in Milestone 2.
+
+---
+
+## 1. Project Overview
 
 TimePilot AI is developed as part of the AI Agents course in the B.Sc. Information Systems program.
 
-Milestone 1 demonstrates a deterministic mock-agent workflow, structured tool execution, session state management, error handling, timeout and retry policies, context comparison, and execution traces.
+The project focuses on building a scheduling assistant that coordinates multiple tools, manages execution state, handles incomplete information, and responds safely to errors.
 
-The current implementation uses rule-based decision logic rather than a live Large Language Model (LLM).
+### Milestone 1 — Tool-Based Agent
 
-## Main Features
+The first milestone established the foundation of the system:
 
-- Read and validate a weekly calendar from a local JSON file.
+- Four scheduling tools with structured inputs and outputs.
+- JSON Schema contracts and runtime validation.
+- Session state management.
+- Scheduling conflict detection and rescheduling suggestions.
+- Explicit approval before calendar modifications.
+- Error handling, retries, and cooperative timeouts.
+- Execution traces and context comparison.
+
+### Milestone 2 — LangGraph Workflow
+
+The second milestone extends the project using LangGraph to introduce explicit workflow orchestration, conditional routing, checkpointing, and human-in-the-loop interactions.
+
+The LangGraph implementation includes:
+
+- A `StateGraph` with a typed agent state.
+- Nodes representing scheduling operations and decisions.
+- Conditional edges for controlling execution flow.
+- Integration with the existing validated scheduling tools.
+- Step-budget enforcement and controlled stopping.
+- Interrupt and resume for missing scheduling information.
+- Human approval before applying calendar changes.
+- Retry handling for temporary tool failures.
+- Checkpoint-based state persistence and isolated conversations.
+- Execution traces for successful and exceptional paths.
+
+**Implementation scope:** The current agent uses deterministic, rule-based decisions. LangGraph manages the workflow, but the prototype does not yet use a live LLM to select tools or generate scheduling decisions.
+
+---
+
+## 2. Main Features
+
+- Load and validate a weekly calendar from a local JSON file.
 - Check availability and detect scheduling conflicts.
 - Suggest alternative time slots for flexible events.
-- Protect fixed events from rescheduling.
-- Apply calendar changes only after explicit plan-bound user approval (`plan_id` + `approval_token`).
-- Maintain isolated calendar states and histories across sessions.
-- Handle invalid inputs and temporary tool failures.
-- Apply controlled retries to read-only operations.
-- Detect execution time-budget violations using cooperative timeouts.
-- Record agent execution traces and stop safely.
-- Compare full conversation context with reduced context.
+- Protect fixed calendar events from unauthorized rescheduling.
+- Require explicit user approval before saving changes.
+- Validate tool inputs and outputs using JSON Schema.
+- Maintain independent session and conversation states.
+- Pause execution when required scheduling information is missing.
+- Resume execution after receiving the missing information.
+- Retry eligible operations after temporary failures.
+- Enforce an execution step budget.
+- Stop safely when execution cannot continue.
+- Record execution traces and state transitions.
+- Run automated tests in both local and Google Colab environments.
 
-## Tools
+---
 
-The project implements four tools in `src/tools.py`:
+## 3. Scheduling Tools
 
-1. `read_week_calendar` – Loads and validates a weekly calendar from JSON.
-2. `check_availability` – Checks availability and identifies scheduling conflicts.
-3. `evaluate_reschedule` – Suggests alternative time slots without modifying the calendar.
-4. `save_calendar_changes` – Applies an approved change while protecting fixed events and preventing conflicts.
+The project implements four scheduling tools in `src/tools.py`.
 
-All tools return structured, JSON-serializable dictionaries.
+| Tool | Purpose |
+|---|---|
+| `read_week_calendar` | Loads and validates a weekly calendar from JSON. |
+| `check_availability` | Checks whether a requested time slot is available and identifies conflicts. |
+| `evaluate_reschedule` | Evaluates possible alternatives for rescheduling an event without modifying the calendar. |
+| `save_calendar_changes` | Applies an approved scheduling change while enforcing calendar constraints. |
 
-### Explicit Tool Contracts and Runtime Enforcement
+All four tools return structured, JSON-serializable dictionaries.
 
-- `src/tool_contracts.py` declares machine-readable JSON Schema input and output contracts for all four tools, including descriptions, permissions, retry policies, and timeout metadata.
-- `src/validated_tools.py` exposes `invoke_tool()` and validated wrappers. It checks input schemas before invoking tools and output schemas after execution. Invalid inputs and outputs produce structured errors.
-- Unapproved calendar changes are blocked before invoking the underlying save tool. The agent also maintains plan-bound approval checks (`plan_id` and `approval_token`).
-- `src/agent.py` calls the validated wrappers; the scheduling implementations remain in `src/tools.py`.
-- `tests/test_tool_contracts.py` tests the declared schemas; `tests/test_runtime_contracts.py` tests runtime enforcement.
+### Tool Contracts and Runtime Validation
 
-**Scope:** These checks cover the agent-to-tool boundary. They do not make the system a live LLM or LangGraph agent, and do not replace all possible security and integration tests.
+The project uses explicit contracts to ensure consistent communication between the agent and its tools.
 
-### Error Handling, Retry, and Timeout
+- `src/tool_contracts.py` defines JSON Schema input and output contracts, including tool descriptions, permissions, retry policies, and timeout metadata.
+- `src/validated_tools.py` provides the `invoke_tool()` interface and validates inputs before tool execution and outputs afterward.
+- Invalid inputs and outputs produce structured error responses.
+- Calendar modifications require approval.
+- The original agent in `src/agent.py` implements session-specific, plan-bound approval using `plan_id` and `approval_token`.
+- The LangGraph workflow in `src/langgraph_agent.py` implements an interrupt-based approval step before calling the save tool.
 
-- Invalid inputs return structured errors with an appropriate `error_type`.
-- Temporary `OSError` failures in read-only operations are retried at most once.
-- Mutating operations are not automatically retried to avoid duplicate changes.
-- A configurable 5-second cooperative timeout budget is used to detect excessive execution time.
-- Timeout failures return a structured `TIMEOUT` error.
+The two implementations demonstrate different approaches to controlling agent behavior while reusing the existing scheduling tools.
 
-**Timeout limitation:** Cooperative timeouts check elapsed time during execution. They do not forcibly interrupt blocked file reads or arbitrary blocking operations.
+---
 
-## Run in Google Colab
+## 4. LangGraph Architecture
 
-[Open TimePilot AI Milestone 1 Demo in Google Colab](https://colab.research.google.com/github/HebaAzaiza/TimePilot-AI/blob/main/TimePilot_AI_Milestone1_Demo.ipynb)
+The Milestone 2 workflow is implemented in:
 
-Open the notebook and select **Runtime → Run all** to execute the demonstration.
+`src/langgraph_agent.py`
 
-The notebook uses a local sample calendar and does not require an API key.
+The agent uses LangGraph's `StateGraph` to coordinate scheduling operations and manage execution state.
 
-## Run Locally
+### State Management
 
-Clone the repository:
+The workflow uses a typed state structure containing information such as:
+
+- Calendar data and file path.
+- Requested scheduling action.
+- Selected day and time range.
+- Current execution status.
+- Tool results.
+- Number of execution steps.
+- Maximum allowed steps.
+- Availability-check attempts.
+- Proposed scheduling changes.
+
+LangGraph's checkpointing mechanism preserves conversation state and supports resuming interrupted executions.
+
+### Workflow Nodes
+
+The graph includes the following main operations:
+
+1. **Load Calendar** — Reads the weekly calendar.
+2. **Check Information** — Verifies that the required scheduling details are available.
+3. **Check Availability** — Checks the requested time slot.
+4. **Evaluate Reschedule** — Evaluates alternative scheduling options when necessary.
+5. **Request Approval** — Pauses execution to obtain user approval.
+6. **Save Calendar Changes** — Applies an approved change.
+7. **Finish** — Completes execution with the appropriate status.
+
+Conditional routing determines which node executes next.
+
+### Interrupt and Resume
+
+The workflow can pause when scheduling information is missing.
+
+LangGraph's `interrupt()` mechanism requests the missing information, while `Command(resume=...)` allows execution to continue from the saved checkpoint.
+
+The approval workflow also uses an interrupt to ensure that calendar changes are not saved before the user approves them.
+
+### Step Budget and Retry
+
+The graph tracks execution steps and checks the available budget before proceeding through relevant operations.
+
+When the configured limit is reached, execution stops with a controlled status rather than continuing indefinitely.
+
+Temporary tool failures can trigger a retry when the operation and remaining execution budget allow it.
+
+### LangGraph Diagram
+
+[View the LangGraph Workflow Diagram](docs/langgraph_diagram.md)
+
+The diagram documents the workflow nodes, conditional branches, interrupt/resume paths, retry handling, step-budget checks, approval decisions, and completion paths.
+
+---
+
+## 5. Google Colab Demonstration
+
+The project includes executable Google Colab notebooks for both milestones.
+
+### Milestone 2 — LangGraph Demo
+
+**[Open TimePilot AI — Milestone 2 in Google Colab](https://colab.research.google.com/github/HebaAzaiza/TimePilot-AI/blob/main/TimePilot_AI_Milestone2_Demo.ipynb)**
+
+The Milestone 2 notebook demonstrates:
+
+1. Cloning the GitHub repository.
+2. Installing the project dependencies.
+3. Running the complete automated test suite.
+4. Generating LangGraph execution traces.
+5. Displaying recorded workflow transitions.
+
+To reproduce the demonstration:
+
+1. Open the notebook using the link above.
+2. Select **Runtime → Run all**.
+3. Wait for dependency installation and test execution to finish.
+4. Review the test results and execution traces.
+
+The demonstration uses local sample data and does not require an external calendar service or an API key.
+
+### Milestone 1 — Original Agent Demo
+
+[Open TimePilot AI — Milestone 1 in Google Colab](https://colab.research.google.com/github/HebaAzaiza/TimePilot-AI/blob/main/TimePilot_AI_Milestone1_Demo.ipynb)
+
+The original notebook demonstrates the deterministic agent, scheduling tools, context comparison, and initial execution traces.
+
+---
+
+## 6. Installation and Local Execution
+
+### Clone the Repository
 
 ```bash
 git clone https://github.com/HebaAzaiza/TimePilot-AI.git
 cd TimePilot-AI
 ```
 
-Install dependencies:
+### Install Dependencies
+
+On Windows:
 
 ```bash
-py -m pip install -r requirements.txt  # Windows; use python -m pip on Colab/Linux
+py -m pip install -r requirements.txt
 ```
 
-Run all automated tests:
+On Linux or Google Colab:
 
 ```bash
-py -m pytest tests/ -v  # Windows; use python -m pytest on Colab/Linux
+python -m pip install -r requirements.txt
 ```
 
-### Test Results
+Dependencies are version-pinned in `requirements.txt` to support reproducible execution.
 
-The original Milestone 1 Google Colab demonstration passed **44 tests** at submission time.
+### Run Automated Tests
 
-After adding explicit tool contracts and runtime enforcement, **55 tests passed locally on Windows/Python 3.13.9** (reported 14 December 2026). This newer version **has not yet been confirmed in a clean Google Colab run**. Run the current repository tests again in Colab to verify reproducibility.
+On Windows:
 
-Run `py -m pytest tests/ -v  # Windows; use python -m pytest on Colab/Linux` to reproduce the test results.
+```bash
+py -m pytest tests/ -q
+```
 
-The test suite includes:
+On Linux or Google Colab:
 
-- 19 scheduling tool tests.
-- 16 agent workflow tests (including 8 plan-bound approval tests).
-- 3 state management tests.
-- 6 timeout and retry tests.
-- 6 tool-contract schema tests.
-- 5 runtime contract-enforcement tests.
+```bash
+python -m pytest tests/ -q
+```
 
-The notebook also verifies the full-versus-reduced context comparison and two execution traces:
+### Generate LangGraph Traces
 
-- **Success trace:** `approval_required`, 2 steps.
-- **Failure trace:** `error`, 1 step.
+On Windows:
 
-Both trace checks passed.
+```bash
+py generate_traces.py
+```
 
-## Project Structure
+On Linux or Google Colab:
+
+```bash
+python generate_traces.py
+```
+
+The generated execution traces are written to:
+
+`docs/langgraph_traces.txt`
+
+---
+
+## 7. Automated Testing and Results
+
+The project includes automated tests for scheduling tools, agent behavior, state management, runtime validation, error handling, and LangGraph execution.
+
+### Verified Milestone 2 Results
+
+**66 tests passed successfully.**
+
+The complete test suite was executed successfully in:
+
+- The local Windows development environment.
+- Google Colab using the repository dependencies.
+
+The Google Colab run completed with:
+
+```text
+66 passed in 1.65s
+```
+
+### LangGraph Test Scenarios
+
+The LangGraph tests cover the required workflow behaviors:
+
+| Scenario | Expected Behavior |
+|---|---|
+| Successful execution | The graph completes a valid scheduling request. |
+| Missing information | Execution pauses and resumes after receiving the missing fields. |
+| Temporary tool failure | The graph retries an eligible operation or stops safely. |
+| Step-budget limit | Execution stops when the configured budget is exhausted. |
+| User approval | Calendar changes are saved only after approval. |
+| User rejection | The proposed change is not saved. |
+| Isolated conversations | Different thread IDs maintain separate checkpoint states. |
+
+These scenarios demonstrate controlled execution, state preservation, and safe tool usage.
+
+---
+
+## 8. Execution Traces and Checkpointing
+
+LangGraph execution traces are generated using the `generate_traces.py` script.
+
+**[View LangGraph Execution Traces](docs/langgraph_traces.txt)**
+
+The trace demonstration includes:
+
+### Path 1 — Successful Execution
+
+The agent loads the calendar, verifies the required information, checks availability, and completes successfully.
+
+### Path 2 — Interrupt and Resume
+
+The agent detects missing scheduling information, pauses execution, receives the missing values, and resumes from the saved state.
+
+### Path 3 — Step-Budget Limit
+
+The graph reaches the configured step limit and terminates with a controlled status.
+
+### Path 4 — Temporary Failure and Retry
+
+A simulated temporary failure occurs during availability checking. The graph retries the operation and completes successfully.
+
+### Path 5 — Isolated Conversations
+
+Two conversations using separate `thread_id` values execute independently and preserve their own state.
+
+The trace-generation script recorded **35 trace entries** during the verified Google Colab demonstration.
+
+---
+
+## 9. Milestone 1 vs. Milestone 2
+
+Milestone 1 implemented a deterministic scheduling agent with validated tools, session management, approval controls, retries, and execution tracing.
+
+Milestone 2 introduces LangGraph as an explicit workflow orchestration layer.
+
+The main improvement is that execution paths, conditional transitions, interruptions, and checkpointing are represented directly in a graph instead of being managed entirely through procedural agent logic.
+
+This makes the workflow easier to inspect, test, and extend.
+
+However, the graph introduces additional implementation complexity and requires careful management of state, conditional routing, and execution budgets.
+
+The current implementation remains deterministic. Adding live LLM-based reasoning or a model-driven tool-selection loop would require further development and evaluation.
+
+---
+
+## 10. Project Structure
 
 ```text
 TimePilot-AI/
 ├── README.md
 ├── requirements.txt
 ├── TimePilot_AI_Milestone1_Demo.ipynb
+├── TimePilot_AI_Milestone2_Demo.ipynb
+├── generate_traces.py
+│
 ├── data/
 │   └── sample_calendar.json
+│
 ├── src/
 │   ├── tools.py
 │   ├── state.py
 │   ├── agent.py
+│   ├── langgraph_agent.py
 │   ├── tool_contracts.py
 │   └── validated_tools.py
+│
 ├── tests/
 │   ├── test_tools.py
 │   ├── test_state.py
 │   ├── test_agent.py
 │   ├── test_timeout_retry.py
 │   ├── test_tool_contracts.py
-│   └── test_runtime_contracts.py
+│   ├── test_runtime_contracts.py
+│   ├── test_langgraph_agent.py
+│   └── test_langgraph_approval.py
+│
 └── docs/
     ├── milestone1_report.md
     ├── ai_usage.md
     ├── context_comparison.json
+    ├── langgraph_diagram.md
+    ├── langgraph_traces.txt
     └── traces/
         ├── success_trace.json
         └── failure_trace.json
 ```
 
-## Safety and Limitations
+---
 
-- Fixed calendar events cannot be rescheduled.
-- Calendar changes require explicit user approval.
-- The agent enforces plan-bound approval using a session-specific `plan_id` and `approval_token` before applying calendar changes. The lower-level save tool retains a boolean approval parameter.
-- Approved changes update the in-memory session state and are not automatically written back to the JSON file.
-- Sessions maintain separate calendar states and histories.
-- The agent uses deterministic decision rules rather than an active LLM.
-- The timeout mechanism is cooperative and does not forcibly interrupt blocking operations.
-- This milestone uses local demonstration data rather than a live calendar service.
-- LangGraph, checkpointing, and interrupt/resume are planned for Milestone 2 and are not implemented in this version.
+## 11. Safety and Limitations
 
-## Documentation
+The prototype includes several safeguards:
 
-Additional documentation is available in the `docs/` directory:
+- Fixed calendar events are protected against rescheduling.
+- Calendar changes require explicit approval.
+- Tool inputs and outputs are validated using JSON Schema.
+- Eligible read-only operations may be retried after temporary failures.
+- Execution is constrained by step budgets and controlled stopping conditions.
+- LangGraph interruptions preserve state for later resumption.
+- Separate thread IDs support isolated workflow state.
 
-- `milestone1_report.md` – Milestone 1 implementation report.
-- `ai_usage.md` – AI usage disclosure.
-- `context_comparison.json` – Full and reduced context comparison.
-- `traces/` – Recorded successful and failed execution traces.
+### Current Limitations
 
-### Plan-bound approval example
+- The system uses deterministic scheduling logic rather than a live LLM.
+- It does not yet implement a model-driven reasoning and tool-selection loop.
+- The demonstration uses local JSON calendar data rather than a live calendar API.
+- The original agent's plan-bound approval mechanism and the LangGraph interrupt-based approval flow are separate implementations.
+- Approved calendar updates operate on prototype state and are not automatically synchronized with an external calendar service.
+- Checkpointing currently uses an in-memory mechanism and does not provide durable persistence across process restarts.
+- Cooperative timeouts do not forcibly interrupt arbitrary blocking operations.
+- Additional evaluation and real-world integration would be needed before production deployment.
 
-The agent returns `plan_id` and `approval_token` when `reschedule` produces suggestions.
-The caller must show the suggestion to the user and obtain explicit consent before
-sending `apply_change` with `user_approved=True`, both identifiers, and the exact
-proposed `event_id`, `new_day`, `new_start`, and `new_end`. Tokens are scoped to
-a single session, replaced by a newer proposal, and invalidated after a calendar update.
-The token is a local prototype capability, not user authentication. Do not print
-or commit actual runtime tokens. The lower-level save tool retains a boolean
-approval parameter; the agent enforces the plan binding.
+---
+
+## 12. Documentation
+
+The repository contains the following supporting materials:
+
+| File | Description |
+|---|---|
+| `docs/milestone1_report.md` | Milestone 1 implementation report. |
+| `docs/ai_usage.md` | AI usage disclosure from the earlier development work. |
+| `docs/context_comparison.json` | Full-versus-reduced context comparison. |
+| `docs/traces/` | Original Milestone 1 execution traces. |
+| `docs/langgraph_diagram.md` | LangGraph workflow diagram. |
+| `docs/langgraph_traces.txt` | Recorded LangGraph execution traces. |
+| `generate_traces.py` | Reproducible trace-generation script. |
+| `TimePilot_AI_Milestone2_Demo.ipynb` | Google Colab reproducibility notebook. |
+
+---
+
+## 13. Development Status
+
+**Milestone 1:** Completed — deterministic scheduling agent, tool contracts, runtime validation, session management, and execution traces.
+
+**Milestone 2:** LangGraph workflow implemented and tested — including conditional routing, interrupt/resume, checkpointing, retries, step-budget control, approval handling, and reproducible execution.
+
+Future development may include LLM integration, retrieval capabilities, systematic evaluation, improved user interaction, and integration with external calendar services.
+
+---
+
+## Team
+
+**Heba Azaiza**  
+**Sirin Suleiman**
+
+B.Sc. Information Systems — AI Agents Course
