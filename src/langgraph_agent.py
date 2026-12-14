@@ -10,6 +10,9 @@ from langgraph.types import interrupt
 from src.validated_tools import invoke_tool
 
 
+MAX_AVAILABILITY_ATTEMPTS = 2
+
+
 class AgentState(TypedDict, total=False):
     calendar_path: str
     calendar: dict[str, Any]
@@ -20,17 +23,19 @@ class AgentState(TypedDict, total=False):
     result: dict[str, Any]
     steps: int
     max_steps: int
+    availability_attempts: int
 
 
 def route_before_loading(state: AgentState) -> str:
     """Check the step budget before loading the calendar."""
     if state.get("steps", 0) >= state.get("max_steps", 10):
         return "step_limit_reached"
+
     return "load_calendar"
 
 
 def load_calendar(state: AgentState) -> dict:
-    """Load the weekly calendar using the existing validated tool."""
+    """Load the calendar using the validated tool."""
     result = invoke_tool(
         "read_week_calendar",
         file_path=state["calendar_path"],
@@ -53,6 +58,7 @@ def load_calendar(state: AgentState) -> dict:
 def route_after_loading(state: AgentState) -> str:
     if state["status"] == "error":
         return "finish"
+
     return "check_information"
 
 
@@ -109,8 +115,7 @@ def check_information(state: AgentState) -> dict:
 
 
 def route_before_tool(state: AgentState) -> str:
-    """Check information status and remaining step budget."""
-
+    """Check information and step budget before using a tool."""
     if state.get("status") == "missing_information":
         return "finish"
 
@@ -132,7 +137,7 @@ def step_limit_reached(state: AgentState) -> dict:
 
 
 def check_availability_node(state: AgentState) -> dict:
-    """Execute the existing tool with runtime contract validation."""
+    """Check availability and record the number of attempts."""
     result = invoke_tool(
         "check_availability",
         calendar=state["calendar"],
@@ -140,6 +145,8 @@ def check_availability_node(state: AgentState) -> dict:
         start=state["start"],
         end=state["end"],
     )
+
+    attempts = state.get("availability_attempts", 0) + 1
 
     return {
         "result": result,
@@ -149,7 +156,31 @@ def check_availability_node(state: AgentState) -> dict:
             else "error"
         ),
         "steps": state.get("steps", 0) + 1,
+        "availability_attempts": attempts,
     }
+
+
+def route_after_availability(state: AgentState) -> str:
+    """Retry only temporary read-only failures within both limits."""
+    result = state["result"]
+
+    if result.get("status") == "success":
+        return "finish"
+
+    retryable = result.get("retryable") is True
+
+    if not retryable:
+        return "finish"
+
+    attempts = state.get("availability_attempts", 0)
+
+    if attempts >= MAX_AVAILABILITY_ATTEMPTS:
+        return "finish"
+
+    if state.get("steps", 0) >= state.get("max_steps", 10):
+        return "step_limit_reached"
+
+    return "check_availability"
 
 
 def finish(state: AgentState) -> dict:
@@ -160,14 +191,12 @@ def finish(state: AgentState) -> dict:
 def build_graph():
     builder = StateGraph(AgentState)
 
-    # Register nodes
     builder.add_node("load_calendar", load_calendar)
     builder.add_node("check_information", check_information)
     builder.add_node("check_availability", check_availability_node)
     builder.add_node("step_limit_reached", step_limit_reached)
     builder.add_node("finish", finish)
 
-    # Check budget before the first tool call
     builder.add_conditional_edges(
         START,
         route_before_loading,
@@ -177,7 +206,6 @@ def build_graph():
         },
     )
 
-    # Continue only if calendar loading succeeded
     builder.add_conditional_edges(
         "load_calendar",
         route_after_loading,
@@ -187,7 +215,6 @@ def build_graph():
         },
     )
 
-    # Route after checking the request
     builder.add_conditional_edges(
         "check_information",
         route_before_tool,
@@ -198,8 +225,16 @@ def build_graph():
         },
     )
 
-    # Finish after availability check or step limit
-    builder.add_edge("check_availability", "finish")
+    builder.add_conditional_edges(
+        "check_availability",
+        route_after_availability,
+        {
+            "finish": "finish",
+            "check_availability": "check_availability",
+            "step_limit_reached": "step_limit_reached",
+        },
+    )
+
     builder.add_edge("step_limit_reached", "finish")
     builder.add_edge("finish", END)
 
