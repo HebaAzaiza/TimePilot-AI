@@ -323,4 +323,81 @@ def test_langgraph_retry_respects_step_budget(monkeypatch):
     assert result["availability_attempts"] == 1
     assert len(calls) == 1
 
+    
+def test_langgraph_reschedule_evaluation(monkeypatch):
+    """Conflicting slot triggers suggestions, never a write."""
+    from src import langgraph_agent
+
+    original = langgraph_agent.invoke_tool
+    calls = []
+
+    def tracking_invoke_tool(name, **kwargs):
+        calls.append(name)
+
+        if name == "check_availability":
+            return {
+                "status": "success",
+                "available": False,
+                "conflicts": [
+                    {
+                        "id": "event-1",
+                        "day": "Monday",
+                        "start": "12:00",
+                        "end": "13:00",
+                        "fixed": False,
+                    }
+                ],
+            }
+
+        if name == "evaluate_reschedule":
+            return {
+                "status": "success",
+                "possible": True,
+                "message": "Suggestions are available.",
+                "suggestions": [
+                    {
+                        "event_id": "event-1",
+                        "day": "Monday",
+                        "new_start": "14:00",
+                        "new_end": "15:00",
+                    }
+                ],
+            }
+
+        return original(name, **kwargs)
+
+    monkeypatch.setattr(
+        langgraph_agent,
+        "invoke_tool",
+        tracking_invoke_tool,
+    )
+
+    result = graph.invoke(
+        {
+            "calendar_path": CALENDAR_PATH,
+            "action": "reschedule",
+            "day": "Monday",
+            "start": "12:00",
+            "end": "13:00",
+            "steps": 0,
+        },
+        config={
+            "configurable": {
+                "thread_id": "reschedule-evaluation"
+            }
+        },
+    )
+
+    assert result["status"] == "approval_required"
+    assert result["steps"] == 4
+    assert result["result"]["possible"] is True
+
+    assert calls == [
+        "read_week_calendar",
+        "check_availability",
+        "evaluate_reschedule",
+    ]
+
+    assert "save_calendar_changes" not in calls
+
 
