@@ -1,0 +1,335 @@
+
+=== PATH 1: SUCCESS ===
+{
+  "load_calendar": {
+    "calendar": {
+      "events": [
+        {
+          "id": 1,
+          "title": "University Lecture",
+          "day": "Monday",
+          "start": "09:00",
+          "end": "11:00",
+          "fixed": true
+        },
+        {
+          "id": 2,
+          "title": "Study Session",
+          "day": "Tuesday",
+          "start": "14:00",
+          "end": "16:00",
+          "fixed": false
+        }
+      ]
+    },
+    "status": "calendar_loaded",
+    "steps": 1
+  }
+}
+{
+  "check_information": {
+    "status": "ready",
+    "steps": 2
+  }
+}
+{
+  "check_availability": {
+    "result": {
+      "status": "success",
+      "available": true,
+      "conflicts": []
+    },
+    "status": "success",
+    "steps": 3,
+    "availability_attempts": 1
+  }
+}
+{
+  "finish": {
+    "status": "success"
+  }
+}
+
+=== PATH 2A: INTERRUPT ===
+{
+  "load_calendar": {
+    "calendar": {
+      "events": [
+        {
+          "id": 1,
+          "title": "University Lecture",
+          "day": "Monday",
+          "start": "09:00",
+          "end": "11:00",
+          "fixed": true
+        },
+        {
+          "id": 2,
+          "title": "Study Session",
+          "day": "Tuesday",
+          "start": "14:00",
+          "end": "16:00",
+          "fixed": false
+        }
+      ]
+    },
+    "status": "calendar_loaded",
+    "steps": 1
+  }
+}
+{
+  "__interrupt__": [
+    "Interrupt(value={'message': 'Please provide the missing scheduling information.', 'missing_fields': ['start', 'end']}, id='7e2112e6b713a911f43f3c23dafd1cc7', response_schema=None)"
+  ]
+}
+
+=== PATH 2B: RESUME ===
+{
+  "check_information": {
+    "start": "12:00",
+    "end": "13:00",
+    "status": "ready",
+    "steps": 2
+  }
+}
+{
+  "check_availability": {
+    "result": {
+      "status": "success",
+      "available": true,
+      "conflicts": []
+    },
+    "status": "success",
+    "steps": 3,
+    "availability_attempts": 1
+  }
+}
+{
+  "finish": {
+    "status": "success"
+  }
+}
+
+=== PATH 3: STEP LIMIT ===
+{
+  "load_calendar": {
+    "calendar": {
+      "events": [
+        {
+          "id": 1,
+          "title": "University Lecture",
+          "day": "Monday",
+          "start": "09:00",
+          "end": "11:00",
+          "fixed": true
+        },
+        {
+          "id": 2,
+          "title": "Study Session",
+          "day": "Tuesday",
+          "start": "14:00",
+          "end": "16:00",
+          "fixed": false
+        }
+      ]
+    },
+    "status": "calendar_loaded",
+    "steps": 1
+  }
+}
+{
+  "check_information": {
+    "status": "ready",
+    "steps": 2
+  }
+}
+{
+  "step_limit_reached": {
+    "status": "step_limit_reached",
+    "result": {
+      "message": "Maximum step budget reached.",
+      "steps_used": 2
+    }
+  }
+}
+{
+  "finish": {
+    "status": "step_limit_reached"
+  }
+}
+
+=== PATH 4: TEMPORARY FAILURE AND RETRY ===
+{
+  "load_calendar": {
+    "calendar": {
+      "events": [
+        {
+          "id": 1,
+          "title": "University Lecture",
+          "day": "Monday",
+          "start": "09:00",
+          "end": "11:00",
+          "fixed": true
+        },
+        {
+          "id": 2,
+          "title": "Study Session",
+          "day": "Tuesday",
+          "start": "14:00",
+          "end": "16:00",
+          "fixed": false
+        }
+      ]
+    },
+    "status": "calendar_loaded",
+    "steps": 1
+  }
+}
+{
+  "check_information": {
+    "status": "ready",
+    "steps": 2
+  }
+}
+{
+  "check_availability": {
+    "result": {
+      "status": "error",
+      "error_type": "TEMPORARY_FAILURE",
+      "message": "Simulated temporary tool failure.",
+      "retryable": true
+    },
+    "status": "error",
+    "steps": 3,
+    "availability_attempts": 1
+  }
+}
+{
+  "check_availability": {
+    "result": {
+      "status": "success",
+      "available": true,
+      "conflicts": []
+    },
+    "status": "success",
+    "steps": 4,
+    "availability_attempts": 2
+  }
+}
+{
+  "finish": {
+    "status": "success"
+  }
+}
+
+=== ISOLATED THREAD: isolated-thread-A ===
+{
+  "load_calendar": {
+    "calendar": {
+      "events": [
+        {
+          "id": 1,
+          "title": "University Lecture",
+          "day": "Monday",
+          "start": "09:00",
+          "end": "11:00",
+          "fixed": true
+        },
+        {
+          "id": 2,
+          "title": "Study Session",
+          "day": "Tuesday",
+          "start": "14:00",
+          "end": "16:00",
+          "fixed": false
+        }
+      ]
+    },
+    "status": "calendar_loaded",
+    "steps": 1
+  }
+}
+{
+  "check_information": {
+    "status": "ready",
+    "steps": 2
+  }
+}
+{
+  "check_availability": {
+    "result": {
+      "status": "success",
+      "available": true,
+      "conflicts": []
+    },
+    "status": "success",
+    "steps": 3,
+    "availability_attempts": 1
+  }
+}
+{
+  "finish": {
+    "status": "success"
+  }
+}
+{
+  "thread_id": "isolated-thread-A",
+  "saved_day": "Monday",
+  "status": "success"
+}
+
+=== ISOLATED THREAD: isolated-thread-B ===
+{
+  "load_calendar": {
+    "calendar": {
+      "events": [
+        {
+          "id": 1,
+          "title": "University Lecture",
+          "day": "Monday",
+          "start": "09:00",
+          "end": "11:00",
+          "fixed": true
+        },
+        {
+          "id": 2,
+          "title": "Study Session",
+          "day": "Tuesday",
+          "start": "14:00",
+          "end": "16:00",
+          "fixed": false
+        }
+      ]
+    },
+    "status": "calendar_loaded",
+    "steps": 1
+  }
+}
+{
+  "check_information": {
+    "status": "ready",
+    "steps": 2
+  }
+}
+{
+  "check_availability": {
+    "result": {
+      "status": "success",
+      "available": true,
+      "conflicts": []
+    },
+    "status": "success",
+    "steps": 3,
+    "availability_attempts": 1
+  }
+}
+{
+  "finish": {
+    "status": "success"
+  }
+}
+{
+  "thread_id": "isolated-thread-B",
+  "saved_day": "Tuesday",
+  "status": "success"
+}
