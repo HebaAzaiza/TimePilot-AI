@@ -190,7 +190,7 @@ def route_after_availability(state: AgentState) -> str:
 
 
 def evaluate_reschedule_node(state: AgentState) -> dict:
-    """Suggest safe changes without modifying the calendar."""
+    """Suggest changes without modifying the calendar."""
     result = invoke_tool(
         "evaluate_reschedule",
         calendar=state["calendar"],
@@ -274,7 +274,7 @@ def build_graph():
         },
     )
 
-    # Rescheduling suggestions do not execute a write
+    # Suggestions require approval; no write is performed
     builder.add_edge("evaluate_reschedule", "finish")
 
     # Controlled termination
