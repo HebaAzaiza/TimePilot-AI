@@ -115,3 +115,71 @@ def test_langgraph_sessions_are_isolated():
 
     assert result_a["status"] == "success"
     assert result_b["status"] == "success"
+
+
+def test_langgraph_step_limit_before_loading(monkeypatch):
+    """No tool may run when the initial step budget is exhausted."""
+    from src import langgraph_agent
+
+    calls = []
+
+    def fake_invoke_tool(name, **kwargs):
+        calls.append(name)
+        raise AssertionError("A tool was called after the step limit.")
+
+    monkeypatch.setattr(
+        langgraph_agent,
+        "invoke_tool",
+        fake_invoke_tool,
+    )
+
+    result = graph.invoke(
+        {
+            "calendar_path": CALENDAR_PATH,
+            "day": "Monday",
+            "start": "12:00",
+            "end": "13:00",
+            "steps": 0,
+            "max_steps": 0,
+        },
+        config={"configurable": {"thread_id": "step-limit-zero"}},
+    )
+
+    assert result["status"] == "step_limit_reached"
+    assert result["steps"] == 0
+    assert calls == []
+
+
+def test_langgraph_step_limit_before_availability(monkeypatch):
+    """Availability tool must not run after the budget is exhausted."""
+    from src import langgraph_agent
+
+    calls = []
+    original_invoke_tool = langgraph_agent.invoke_tool
+
+    def tracking_invoke_tool(name, **kwargs):
+        calls.append(name)
+        return original_invoke_tool(name, **kwargs)
+
+    monkeypatch.setattr(
+        langgraph_agent,
+        "invoke_tool",
+        tracking_invoke_tool,
+    )
+
+    result = graph.invoke(
+        {
+            "calendar_path": CALENDAR_PATH,
+            "day": "Monday",
+            "start": "12:00",
+            "end": "13:00",
+            "steps": 0,
+            "max_steps": 2,
+        },
+        config={"configurable": {"thread_id": "step-limit-after-load"}},
+    )
+
+    assert result["status"] == "step_limit_reached"
+    assert result["steps"] == 2
+    assert calls == ["read_week_calendar"]
+
