@@ -16,7 +16,7 @@ CALENDAR_PATH = str(
 
 
 def test_langgraph_success():
-    """Complete request should finish without interruption."""
+    """Availability check succeeds with existing data."""
     config = {"configurable": {"thread_id": "test-success"}}
 
     result = graph.invoke(
@@ -37,8 +37,12 @@ def test_langgraph_success():
 
 
 def test_langgraph_interrupt_and_resume():
-    """Missing times must cause a real pause and resume."""
-    config = {"configurable": {"thread_id": "test-interrupt-resume"}}
+    """Missing information triggers a real interrupt and resume."""
+    config = {
+        "configurable": {
+            "thread_id": "test-interrupt-resume"
+        }
+    }
 
     first = graph.invoke(
         {
@@ -53,6 +57,7 @@ def test_langgraph_interrupt_and_resume():
     assert len(first["__interrupt__"]) == 1
 
     interruption = first["__interrupt__"][0]
+
     assert "start" in interruption.value["missing_fields"]
     assert "end" in interruption.value["missing_fields"]
 
@@ -60,7 +65,12 @@ def test_langgraph_interrupt_and_resume():
     assert snapshot.next == ("check_information",)
 
     resumed = graph.invoke(
-        Command(resume={"start": "12:00", "end": "13:00"}),
+        Command(
+            resume={
+                "start": "12:00",
+                "end": "13:00",
+            }
+        ),
         config=config,
     )
 
@@ -75,9 +85,18 @@ def test_langgraph_interrupt_and_resume():
 
 
 def test_langgraph_sessions_are_isolated():
-    """Two thread IDs must not share scheduling information."""
-    config_a = {"configurable": {"thread_id": "test-session-a"}}
-    config_b = {"configurable": {"thread_id": "test-session-b"}}
+    """Two independent conversations must not share state."""
+    config_a = {
+        "configurable": {
+            "thread_id": "test-session-a"
+        }
+    }
+
+    config_b = {
+        "configurable": {
+            "thread_id": "test-session-b"
+        }
+    }
 
     graph.invoke(
         {
@@ -98,12 +117,22 @@ def test_langgraph_sessions_are_isolated():
     )
 
     result_a = graph.invoke(
-        Command(resume={"start": "12:00", "end": "13:00"}),
+        Command(
+            resume={
+                "start": "12:00",
+                "end": "13:00",
+            }
+        ),
         config=config_a,
     )
 
     result_b = graph.invoke(
-        Command(resume={"start": "14:00", "end": "15:00"}),
+        Command(
+            resume={
+                "start": "14:00",
+                "end": "15:00",
+            }
+        ),
         config=config_b,
     )
 
@@ -118,14 +147,16 @@ def test_langgraph_sessions_are_isolated():
 
 
 def test_langgraph_step_limit_before_loading(monkeypatch):
-    """No tool may run when the initial step budget is exhausted."""
+    """No tool runs if the initial step budget is exhausted."""
     from src import langgraph_agent
 
     calls = []
 
     def fake_invoke_tool(name, **kwargs):
         calls.append(name)
-        raise AssertionError("A tool was called after the step limit.")
+        raise AssertionError(
+            "A tool was called after the step limit."
+        )
 
     monkeypatch.setattr(
         langgraph_agent,
@@ -142,7 +173,11 @@ def test_langgraph_step_limit_before_loading(monkeypatch):
             "steps": 0,
             "max_steps": 0,
         },
-        config={"configurable": {"thread_id": "step-limit-zero"}},
+        config={
+            "configurable": {
+                "thread_id": "step-limit-zero"
+            }
+        },
     )
 
     assert result["status"] == "step_limit_reached"
@@ -151,15 +186,15 @@ def test_langgraph_step_limit_before_loading(monkeypatch):
 
 
 def test_langgraph_step_limit_before_availability(monkeypatch):
-    """Availability tool must not run after the budget is exhausted."""
+    """Availability is not called after the budget runs out."""
     from src import langgraph_agent
 
     calls = []
-    original_invoke_tool = langgraph_agent.invoke_tool
+    original = langgraph_agent.invoke_tool
 
     def tracking_invoke_tool(name, **kwargs):
         calls.append(name)
-        return original_invoke_tool(name, **kwargs)
+        return original(name, **kwargs)
 
     monkeypatch.setattr(
         langgraph_agent,
@@ -176,14 +211,18 @@ def test_langgraph_step_limit_before_availability(monkeypatch):
             "steps": 0,
             "max_steps": 2,
         },
-        config={"configurable": {"thread_id": "step-limit-after-load"}},
+        config={
+            "configurable": {
+                "thread_id": "step-limit-after-load"
+            }
+        },
     )
 
     assert result["status"] == "step_limit_reached"
     assert result["steps"] == 2
     assert calls == ["read_week_calendar"]
 
-   
+
 def test_langgraph_retry_recovers(monkeypatch):
     """A temporary failure is followed by a successful retry."""
     from src import langgraph_agent
@@ -242,6 +281,7 @@ def test_langgraph_retry_stops_after_limit(monkeypatch):
     def fake_invoke_tool(name, **kwargs):
         if name == "check_availability":
             calls.append(name)
+
             return {
                 "status": "error",
                 "error_type": "TEMPORARY_ERROR",
@@ -287,6 +327,7 @@ def test_langgraph_retry_respects_step_budget(monkeypatch):
     def fake_invoke_tool(name, **kwargs):
         if name == "check_availability":
             calls.append(name)
+
             return {
                 "status": "error",
                 "error_type": "TEMPORARY_ERROR",
@@ -323,7 +364,7 @@ def test_langgraph_retry_respects_step_budget(monkeypatch):
     assert result["availability_attempts"] == 1
     assert len(calls) == 1
 
-    
+
 def test_langgraph_reschedule_evaluation(monkeypatch):
     """Conflicting slot triggers suggestions, never a write."""
     from src import langgraph_agent
@@ -399,5 +440,3 @@ def test_langgraph_reschedule_evaluation(monkeypatch):
     ]
 
     assert "save_calendar_changes" not in calls
-
-
