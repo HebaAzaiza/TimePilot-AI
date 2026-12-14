@@ -25,30 +25,26 @@ class AgentState(TypedDict, total=False):
     steps: int
     max_steps: int
     availability_attempts: int
+    proposed_change: dict[str, Any]
 
 
 def route_before_loading(state: AgentState) -> str:
-    """Check the step budget before loading the calendar."""
     if state.get("steps", 0) >= state.get("max_steps", 10):
         return "step_limit_reached"
-
     return "load_calendar"
 
 
 def load_calendar(state: AgentState) -> dict:
-    """Load the calendar using the validated tool."""
     result = invoke_tool(
         "read_week_calendar",
         file_path=state["calendar_path"],
     )
-
     if result["status"] != "success":
         return {
             "status": "error",
             "result": result,
             "steps": state.get("steps", 0) + 1,
         }
-
     return {
         "calendar": result["calendar"],
         "status": "calendar_loaded",
@@ -59,15 +55,12 @@ def load_calendar(state: AgentState) -> dict:
 def route_after_loading(state: AgentState) -> str:
     if state["status"] == "error":
         return "finish"
-
     return "check_information"
 
 
 def check_information(state: AgentState) -> dict:
-    """Pause and resume when scheduling information is missing."""
     missing = [
-        field
-        for field in ("day", "start", "end")
+        field for field in ("day", "start", "end")
         if not state.get(field)
     ]
 
@@ -88,11 +81,8 @@ def check_information(state: AgentState) -> dict:
             }
 
         remaining = [
-            field
-            for field in missing
-            if not answer.get(field)
+            field for field in missing if not answer.get(field)
         ]
-
         if remaining:
             return {
                 "status": "missing_information",
@@ -116,18 +106,14 @@ def check_information(state: AgentState) -> dict:
 
 
 def route_before_tool(state: AgentState) -> str:
-    """Check information and step budget before using a tool."""
     if state.get("status") == "missing_information":
         return "finish"
-
     if state.get("steps", 0) >= state.get("max_steps", 10):
         return "step_limit_reached"
-
     return "check_availability"
 
 
 def step_limit_reached(state: AgentState) -> dict:
-    """Stop safely when the step budget is exhausted."""
     return {
         "status": "step_limit_reached",
         "result": {
@@ -138,7 +124,6 @@ def step_limit_reached(state: AgentState) -> dict:
 
 
 def check_availability_node(state: AgentState) -> dict:
-    """Check availability and record the number of attempts."""
     result = invoke_tool(
         "check_availability",
         calendar=state["calendar"],
@@ -146,15 +131,11 @@ def check_availability_node(state: AgentState) -> dict:
         start=state["start"],
         end=state["end"],
     )
-
     attempts = state.get("availability_attempts", 0) + 1
-
     return {
         "result": result,
         "status": (
-            "success"
-            if result["status"] == "success"
-            else "error"
+            "success" if result["status"] == "success" else "error"
         ),
         "steps": state.get("steps", 0) + 1,
         "availability_attempts": attempts,
@@ -162,35 +143,29 @@ def check_availability_node(state: AgentState) -> dict:
 
 
 def route_after_availability(state: AgentState) -> str:
-    """Choose retry, rescheduling evaluation, or finish."""
     result = state["result"]
 
     if result.get("status") == "success":
         if (
-            state.get("action", "check") == "reschedule"
+            state.get("action", "check")
+            in ("reschedule", "reschedule_and_apply")
             and result.get("available") is False
         ):
             if state.get("steps", 0) >= state.get("max_steps", 10):
                 return "step_limit_reached"
-
             return "evaluate_reschedule"
-
         return "finish"
 
     if result.get("retryable") is not True:
         return "finish"
-
     if state.get("availability_attempts", 0) >= MAX_AVAILABILITY_ATTEMPTS:
         return "finish"
-
     if state.get("steps", 0) >= state.get("max_steps", 10):
         return "step_limit_reached"
-
     return "check_availability"
 
 
 def evaluate_reschedule_node(state: AgentState) -> dict:
-    """Suggest changes without modifying the calendar."""
     result = invoke_tool(
         "evaluate_reschedule",
         calendar=state["calendar"],
@@ -212,26 +187,112 @@ def evaluate_reschedule_node(state: AgentState) -> dict:
         "result": result,
         "status": status,
         "steps": state.get("steps", 0) + 1,
+        "proposed_change": {},
     }
 
 
+def route_after_evaluation(state: AgentState) -> str:
+    if (
+        state.get("action") == "reschedule_and_apply"
+        and state.get("status") == "approval_required"
+    ):
+        if state.get("steps", 0) >= state.get("max_steps", 10):
+            return "step_limit_reached"
+        return "request_approval"
+    return "finish"
+
+
+def request_approval(state: AgentState) -> dict:
+    suggestions = state["result"]["suggestions"]
+
+    # Offer one exact, tool-generated suggestion for approval.
+    proposal = suggestions[0]
+
+    response = interrupt({
+        "message": "Do you approve this calendar change?",
+        "proposed_change": proposal,
+    })
+
+    next_steps = state.get("steps", 0) + 1
+
+    if not isinstance(response, dict) or response.get("approved") is not True:
+        return {
+            "status": "rejected",
+            "result": {
+                "message": "Calendar change was not approved.",
+            },
+            "steps": next_steps,
+        }
+
+    # The user must approve the exact event shown in the proposal.
+    if response.get("event_id") != proposal["event_id"]:
+        return {
+            "status": "rejected",
+            "result": {
+                "message": "Approval does not match the proposed event.",
+            },
+            "steps": next_steps,
+        }
+
+    return {
+        "status": "approved",
+        "proposed_change": proposal,
+        "steps": next_steps,
+    }
+
+
+def route_after_approval(state: AgentState) -> str:
+    if state.get("status") != "approved":
+        return "finish"
+    if state.get("steps", 0) >= state.get("max_steps", 10):
+        return "step_limit_reached"
+    return "save_calendar_changes"
+
+
+def save_calendar_changes_node(state: AgentState) -> dict:
+    proposal = state["proposed_change"]
+
+    result = invoke_tool(
+        "save_calendar_changes",
+        calendar=state["calendar"],
+        event_id=proposal["event_id"],
+        new_day=proposal["day"],
+        new_start=proposal["new_start"],
+        new_end=proposal["new_end"],
+        user_approved=True,
+    )
+
+    update = {
+        "result": result,
+        "status": (
+            "success" if result.get("status") == "success" else "error"
+        ),
+        "steps": state.get("steps", 0) + 1,
+        "proposed_change": {},
+    }
+
+    if result.get("status") == "success":
+        update["calendar"] = result["calendar"]
+
+    return update
+
+
 def finish(state: AgentState) -> dict:
-    """Keep the final state available to the caller."""
     return {"status": state["status"]}
 
 
 def build_graph():
     builder = StateGraph(AgentState)
 
-    # Register nodes
     builder.add_node("load_calendar", load_calendar)
     builder.add_node("check_information", check_information)
     builder.add_node("check_availability", check_availability_node)
     builder.add_node("evaluate_reschedule", evaluate_reschedule_node)
+    builder.add_node("request_approval", request_approval)
+    builder.add_node("save_calendar_changes", save_calendar_changes_node)
     builder.add_node("step_limit_reached", step_limit_reached)
     builder.add_node("finish", finish)
 
-    # Step budget before loading
     builder.add_conditional_edges(
         START,
         route_before_loading,
@@ -241,7 +302,6 @@ def build_graph():
         },
     )
 
-    # After loading
     builder.add_conditional_edges(
         "load_calendar",
         route_after_loading,
@@ -251,7 +311,6 @@ def build_graph():
         },
     )
 
-    # After checking required information
     builder.add_conditional_edges(
         "check_information",
         route_before_tool,
@@ -262,7 +321,6 @@ def build_graph():
         },
     )
 
-    # After availability: retry, evaluate, or finish
     builder.add_conditional_edges(
         "check_availability",
         route_after_availability,
@@ -274,15 +332,31 @@ def build_graph():
         },
     )
 
-    # Suggestions require approval; no write is performed
-    builder.add_edge("evaluate_reschedule", "finish")
+    builder.add_conditional_edges(
+        "evaluate_reschedule",
+        route_after_evaluation,
+        {
+            "finish": "finish",
+            "request_approval": "request_approval",
+            "step_limit_reached": "step_limit_reached",
+        },
+    )
 
-    # Controlled termination
+    builder.add_conditional_edges(
+        "request_approval",
+        route_after_approval,
+        {
+            "finish": "finish",
+            "save_calendar_changes": "save_calendar_changes",
+            "step_limit_reached": "step_limit_reached",
+        },
+    )
+
+    builder.add_edge("save_calendar_changes", "finish")
     builder.add_edge("step_limit_reached", "finish")
     builder.add_edge("finish", END)
 
-    checkpointer = MemorySaver()
-    return builder.compile(checkpointer=checkpointer)
+    return builder.compile(checkpointer=MemorySaver())
 
 
 graph = build_graph()
