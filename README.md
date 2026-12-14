@@ -1,6 +1,6 @@
 # TimePilot AI
 
-**Milestone 1 – AI Agents Course**
+**Milestone 1 implementation (updated tool contracts) — preparing for Milestone 2**
 
 **Team Members:** Heba Azaiza, Sirin Suleiman
 
@@ -39,6 +39,16 @@ The project implements four tools in `src/tools.py`:
 
 All tools return structured, JSON-serializable dictionaries.
 
+### Explicit Tool Contracts and Runtime Enforcement
+
+- `src/tool_contracts.py` declares machine-readable JSON Schema input and output contracts for all four tools, including descriptions, permissions, retry policies, and timeout metadata.
+- `src/validated_tools.py` exposes `invoke_tool()` and validated wrappers. It checks input schemas before invoking tools and output schemas after execution. Invalid inputs and outputs produce structured errors.
+- Unapproved calendar changes are blocked before invoking the underlying save tool. The agent also maintains plan-bound approval checks (`plan_id` and `approval_token`).
+- `src/agent.py` calls the validated wrappers; the scheduling implementations remain in `src/tools.py`.
+- `tests/test_tool_contracts.py` tests the declared schemas; `tests/test_runtime_contracts.py` tests runtime enforcement.
+
+**Scope:** These checks cover the agent-to-tool boundary. They do not make the system a live LLM or LangGraph agent, and do not replace all possible security and integration tests.
+
 ### Error Handling, Retry, and Timeout
 
 - Invalid inputs return structured errors with an appropriate `error_type`.
@@ -69,20 +79,22 @@ cd TimePilot-AI
 Install dependencies:
 
 ```bash
-pip install -r requirements.txt
+py -m pip install -r requirements.txt  # Windows; use python -m pip on Colab/Linux
 ```
 
 Run all automated tests:
 
 ```bash
-python -m pytest tests/ -v
+py -m pytest tests/ -v  # Windows; use python -m pytest on Colab/Linux
 ```
 
 ### Test Results
 
-The latest clean Google Colab run completed successfully: **44 automated tests passed**.
+The original Milestone 1 Google Colab demonstration passed **44 tests** at submission time.
 
-Run `python -m pytest tests/ -v` to reproduce the test results.
+After adding explicit tool contracts and runtime enforcement, **55 tests passed locally on Windows/Python 3.13.9** (reported 14 December 2026). This newer version **has not yet been confirmed in a clean Google Colab run**. Run the current repository tests again in Colab to verify reproducibility.
+
+Run `py -m pytest tests/ -v  # Windows; use python -m pytest on Colab/Linux` to reproduce the test results.
 
 The test suite includes:
 
@@ -90,6 +102,8 @@ The test suite includes:
 - 16 agent workflow tests (including 8 plan-bound approval tests).
 - 3 state management tests.
 - 6 timeout and retry tests.
+- 6 tool-contract schema tests.
+- 5 runtime contract-enforcement tests.
 
 The notebook also verifies the full-versus-reduced context comparison and two execution traces:
 
@@ -110,12 +124,16 @@ TimePilot-AI/
 ├── src/
 │   ├── tools.py
 │   ├── state.py
-│   └── agent.py
+│   ├── agent.py
+│   ├── tool_contracts.py
+│   └── validated_tools.py
 ├── tests/
 │   ├── test_tools.py
 │   ├── test_state.py
 │   ├── test_agent.py
-│   └── test_timeout_retry.py
+│   ├── test_timeout_retry.py
+│   ├── test_tool_contracts.py
+│   └── test_runtime_contracts.py
 └── docs/
     ├── milestone1_report.md
     ├── ai_usage.md
@@ -135,6 +153,7 @@ TimePilot-AI/
 - The agent uses deterministic decision rules rather than an active LLM.
 - The timeout mechanism is cooperative and does not forcibly interrupt blocking operations.
 - This milestone uses local demonstration data rather than a live calendar service.
+- LangGraph, checkpointing, and interrupt/resume are planned for Milestone 2 and are not implemented in this version.
 
 ## Documentation
 
