@@ -5,7 +5,7 @@ from typing import TypedDict, Any
 
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import MemorySaver
-from langgraph.types import interrupt, Command
+from langgraph.types import interrupt
 
 from src.validated_tools import invoke_tool
 
@@ -19,6 +19,14 @@ class AgentState(TypedDict, total=False):
     status: str
     result: dict[str, Any]
     steps: int
+    max_steps: int
+
+
+def route_before_loading(state: AgentState) -> str:
+    """Check the step budget before loading the calendar."""
+    if state.get("steps", 0) >= state.get("max_steps", 10):
+        return "step_limit_reached"
+    return "load_calendar"
 
 
 def load_calendar(state: AgentState) -> dict:
@@ -100,10 +108,27 @@ def check_information(state: AgentState) -> dict:
     }
 
 
-def route_after_information(state: AgentState) -> str:
-    if state["status"] == "missing_information":
+def route_before_tool(state: AgentState) -> str:
+    """Check information status and remaining step budget."""
+
+    if state.get("status") == "missing_information":
         return "finish"
+
+    if state.get("steps", 0) >= state.get("max_steps", 10):
+        return "step_limit_reached"
+
     return "check_availability"
+
+
+def step_limit_reached(state: AgentState) -> dict:
+    """Stop safely when the step budget is exhausted."""
+    return {
+        "status": "step_limit_reached",
+        "result": {
+            "message": "Maximum step budget reached.",
+            "steps_used": state.get("steps", 0),
+        },
+    }
 
 
 def check_availability_node(state: AgentState) -> dict:
@@ -135,13 +160,24 @@ def finish(state: AgentState) -> dict:
 def build_graph():
     builder = StateGraph(AgentState)
 
+    # Register nodes
     builder.add_node("load_calendar", load_calendar)
     builder.add_node("check_information", check_information)
     builder.add_node("check_availability", check_availability_node)
+    builder.add_node("step_limit_reached", step_limit_reached)
     builder.add_node("finish", finish)
 
-    builder.add_edge(START, "load_calendar")
+    # Check budget before the first tool call
+    builder.add_conditional_edges(
+        START,
+        route_before_loading,
+        {
+            "load_calendar": "load_calendar",
+            "step_limit_reached": "step_limit_reached",
+        },
+    )
 
+    # Continue only if calendar loading succeeded
     builder.add_conditional_edges(
         "load_calendar",
         route_after_loading,
@@ -151,16 +187,20 @@ def build_graph():
         },
     )
 
+    # Route after checking the request
     builder.add_conditional_edges(
         "check_information",
-        route_after_information,
+        route_before_tool,
         {
             "finish": "finish",
             "check_availability": "check_availability",
+            "step_limit_reached": "step_limit_reached",
         },
     )
 
+    # Finish after availability check or step limit
     builder.add_edge("check_availability", "finish")
+    builder.add_edge("step_limit_reached", "finish")
     builder.add_edge("finish", END)
 
     checkpointer = MemorySaver()
