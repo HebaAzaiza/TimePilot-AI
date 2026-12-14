@@ -16,6 +16,7 @@ MAX_AVAILABILITY_ATTEMPTS = 2
 class AgentState(TypedDict, total=False):
     calendar_path: str
     calendar: dict[str, Any]
+    action: str
     day: str
     start: str
     end: str
@@ -161,26 +162,57 @@ def check_availability_node(state: AgentState) -> dict:
 
 
 def route_after_availability(state: AgentState) -> str:
-    """Retry only temporary read-only failures within both limits."""
+    """Choose retry, rescheduling evaluation, or finish."""
     result = state["result"]
 
     if result.get("status") == "success":
+        if (
+            state.get("action", "check") == "reschedule"
+            and result.get("available") is False
+        ):
+            if state.get("steps", 0) >= state.get("max_steps", 10):
+                return "step_limit_reached"
+
+            return "evaluate_reschedule"
+
         return "finish"
 
-    retryable = result.get("retryable") is True
-
-    if not retryable:
+    if result.get("retryable") is not True:
         return "finish"
 
-    attempts = state.get("availability_attempts", 0)
-
-    if attempts >= MAX_AVAILABILITY_ATTEMPTS:
+    if state.get("availability_attempts", 0) >= MAX_AVAILABILITY_ATTEMPTS:
         return "finish"
 
     if state.get("steps", 0) >= state.get("max_steps", 10):
         return "step_limit_reached"
 
     return "check_availability"
+
+
+def evaluate_reschedule_node(state: AgentState) -> dict:
+    """Suggest safe changes without modifying the calendar."""
+    result = invoke_tool(
+        "evaluate_reschedule",
+        calendar=state["calendar"],
+        day=state["day"],
+        start=state["start"],
+        end=state["end"],
+    )
+
+    if result.get("status") != "success":
+        status = "error"
+    elif result.get("possible") and result.get("suggestions"):
+        status = "approval_required"
+    elif result.get("possible"):
+        status = "success"
+    else:
+        status = "stopped"
+
+    return {
+        "result": result,
+        "status": status,
+        "steps": state.get("steps", 0) + 1,
+    }
 
 
 def finish(state: AgentState) -> dict:
@@ -191,12 +223,15 @@ def finish(state: AgentState) -> dict:
 def build_graph():
     builder = StateGraph(AgentState)
 
+    # Register nodes
     builder.add_node("load_calendar", load_calendar)
     builder.add_node("check_information", check_information)
     builder.add_node("check_availability", check_availability_node)
+    builder.add_node("evaluate_reschedule", evaluate_reschedule_node)
     builder.add_node("step_limit_reached", step_limit_reached)
     builder.add_node("finish", finish)
 
+    # Step budget before loading
     builder.add_conditional_edges(
         START,
         route_before_loading,
@@ -206,6 +241,7 @@ def build_graph():
         },
     )
 
+    # After loading
     builder.add_conditional_edges(
         "load_calendar",
         route_after_loading,
@@ -215,6 +251,7 @@ def build_graph():
         },
     )
 
+    # After checking required information
     builder.add_conditional_edges(
         "check_information",
         route_before_tool,
@@ -225,16 +262,22 @@ def build_graph():
         },
     )
 
+    # After availability: retry, evaluate, or finish
     builder.add_conditional_edges(
         "check_availability",
         route_after_availability,
         {
             "finish": "finish",
             "check_availability": "check_availability",
+            "evaluate_reschedule": "evaluate_reschedule",
             "step_limit_reached": "step_limit_reached",
         },
     )
 
+    # Rescheduling suggestions do not execute a write
+    builder.add_edge("evaluate_reschedule", "finish")
+
+    # Controlled termination
     builder.add_edge("step_limit_reached", "finish")
     builder.add_edge("finish", END)
 
