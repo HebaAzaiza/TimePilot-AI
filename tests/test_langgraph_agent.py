@@ -183,3 +183,144 @@ def test_langgraph_step_limit_before_availability(monkeypatch):
     assert result["steps"] == 2
     assert calls == ["read_week_calendar"]
 
+   
+def test_langgraph_retry_recovers(monkeypatch):
+    """A temporary failure is followed by a successful retry."""
+    from src import langgraph_agent
+
+    original = langgraph_agent.invoke_tool
+    calls = []
+
+    def fake_invoke_tool(name, **kwargs):
+        if name == "check_availability":
+            calls.append(name)
+
+            if len(calls) == 1:
+                return {
+                    "status": "error",
+                    "error_type": "TEMPORARY_ERROR",
+                    "message": "Temporary failure.",
+                    "retryable": True,
+                }
+
+        return original(name, **kwargs)
+
+    monkeypatch.setattr(
+        langgraph_agent,
+        "invoke_tool",
+        fake_invoke_tool,
+    )
+
+    result = graph.invoke(
+        {
+            "calendar_path": CALENDAR_PATH,
+            "day": "Monday",
+            "start": "12:00",
+            "end": "13:00",
+            "steps": 0,
+        },
+        config={
+            "configurable": {
+                "thread_id": "retry-recovers"
+            }
+        },
+    )
+
+    assert result["status"] == "success"
+    assert result["availability_attempts"] == 2
+    assert result["steps"] == 4
+    assert len(calls) == 2
+
+
+def test_langgraph_retry_stops_after_limit(monkeypatch):
+    """Repeated temporary failures stop after two attempts."""
+    from src import langgraph_agent
+
+    original = langgraph_agent.invoke_tool
+    calls = []
+
+    def fake_invoke_tool(name, **kwargs):
+        if name == "check_availability":
+            calls.append(name)
+            return {
+                "status": "error",
+                "error_type": "TEMPORARY_ERROR",
+                "message": "Temporary failure.",
+                "retryable": True,
+            }
+
+        return original(name, **kwargs)
+
+    monkeypatch.setattr(
+        langgraph_agent,
+        "invoke_tool",
+        fake_invoke_tool,
+    )
+
+    result = graph.invoke(
+        {
+            "calendar_path": CALENDAR_PATH,
+            "day": "Monday",
+            "start": "12:00",
+            "end": "13:00",
+            "steps": 0,
+        },
+        config={
+            "configurable": {
+                "thread_id": "retry-limit"
+            }
+        },
+    )
+
+    assert result["status"] == "error"
+    assert result["availability_attempts"] == 2
+    assert len(calls) == 2
+
+
+def test_langgraph_retry_respects_step_budget(monkeypatch):
+    """A retry must not exceed the remaining step budget."""
+    from src import langgraph_agent
+
+    original = langgraph_agent.invoke_tool
+    calls = []
+
+    def fake_invoke_tool(name, **kwargs):
+        if name == "check_availability":
+            calls.append(name)
+            return {
+                "status": "error",
+                "error_type": "TEMPORARY_ERROR",
+                "message": "Temporary failure.",
+                "retryable": True,
+            }
+
+        return original(name, **kwargs)
+
+    monkeypatch.setattr(
+        langgraph_agent,
+        "invoke_tool",
+        fake_invoke_tool,
+    )
+
+    result = graph.invoke(
+        {
+            "calendar_path": CALENDAR_PATH,
+            "day": "Monday",
+            "start": "12:00",
+            "end": "13:00",
+            "steps": 0,
+            "max_steps": 3,
+        },
+        config={
+            "configurable": {
+                "thread_id": "retry-step-budget"
+            }
+        },
+    )
+
+    assert result["status"] == "step_limit_reached"
+    assert result["steps"] == 3
+    assert result["availability_attempts"] == 1
+    assert len(calls) == 1
+
+
