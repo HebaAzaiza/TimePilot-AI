@@ -1,9 +1,11 @@
 
-"""TimePilot AI — first LangGraph implementation for Milestone 2."""
+"""TimePilot AI — LangGraph implementation for Milestone 2."""
 
 from typing import TypedDict, Any
 
 from langgraph.graph import StateGraph, START, END
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.types import interrupt, Command
 
 from src.validated_tools import invoke_tool
 
@@ -47,7 +49,7 @@ def route_after_loading(state: AgentState) -> str:
 
 
 def check_information(state: AgentState) -> dict:
-    """Check whether the user supplied all required scheduling details."""
+    """Pause and resume when scheduling information is missing."""
     missing = [
         field
         for field in ("day", "start", "end")
@@ -55,12 +57,40 @@ def check_information(state: AgentState) -> dict:
     ]
 
     if missing:
+        answer = interrupt({
+            "message": "Please provide the missing scheduling information.",
+            "missing_fields": missing,
+        })
+
+        if not isinstance(answer, dict):
+            return {
+                "status": "missing_information",
+                "result": {
+                    "missing_fields": missing,
+                    "message": "Resume input must be a dictionary.",
+                },
+                "steps": state.get("steps", 0) + 1,
+            }
+
+        remaining = [
+            field
+            for field in missing
+            if not answer.get(field)
+        ]
+
+        if remaining:
+            return {
+                "status": "missing_information",
+                "result": {
+                    "missing_fields": remaining,
+                    "message": "Some required information is still missing.",
+                },
+                "steps": state.get("steps", 0) + 1,
+            }
+
         return {
-            "status": "missing_information",
-            "result": {
-                "missing_fields": missing,
-                "message": "Additional scheduling information is required.",
-            },
+            **{field: answer[field] for field in missing},
+            "status": "ready",
             "steps": state.get("steps", 0) + 1,
         }
 
@@ -133,7 +163,8 @@ def build_graph():
     builder.add_edge("check_availability", "finish")
     builder.add_edge("finish", END)
 
-    return builder.compile()
+    checkpointer = MemorySaver()
+    return builder.compile(checkpointer=checkpointer)
 
 
 graph = build_graph()
