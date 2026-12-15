@@ -46,7 +46,7 @@ The LangGraph implementation includes:
 - Checkpoint-based state persistence and isolated conversations.
 - Execution traces for successful and exceptional paths.
 
-**Implementation scope:** The current agent uses deterministic, rule-based decisions. LangGraph manages the workflow, but the prototype does not yet use a live LLM to select tools or generate scheduling decisions.
+**Implementation scope:** The LangGraph workflow includes a `model_decision` node that uses a deterministic mock model to select the next action based on tool results (for example, retry, evaluate a conflict, finish, or stop at the step limit). This demonstrates model-style routing, but it is **not** a live LLM integration.
 
 ---
 
@@ -128,10 +128,12 @@ The graph includes the following main operations:
 1. **Load Calendar** — Reads the weekly calendar.
 2. **Check Information** — Verifies that the required scheduling details are available.
 3. **Check Availability** — Checks the requested time slot.
-4. **Evaluate Reschedule** — Evaluates alternative scheduling options when necessary.
-5. **Request Approval** — Pauses execution to obtain user approval.
-6. **Save Calendar Changes** — Applies an approved change.
-7. **Finish** — Completes execution with the appropriate status.
+4. **Model Decision** — Uses deterministic mock-model routing to choose a retry, conflict evaluation, completion, or safe stopping based on the current state and tool result.
+5. **Evaluate Reschedule** — Evaluates alternative scheduling options when necessary.
+6. **Request Approval** — Pauses execution to obtain user approval.
+7. **Save Calendar Changes** — Applies an approved change.
+8. **Step Limit Reached** — Handles budget exhaustion safely.
+9. **Finish** — Completes execution with the appropriate status.
 
 Conditional routing determines which node executes next.
 
@@ -174,6 +176,7 @@ The Milestone 2 notebook demonstrates:
 3. Running the complete automated test suite.
 4. Generating LangGraph execution traces.
 5. Displaying recorded workflow transitions.
+6. Rendering the actual LangGraph diagram from the implemented `StateGraph` (in the updated notebook).
 
 To reproduce the demonstration:
 
@@ -257,7 +260,7 @@ The project includes automated tests for scheduling tools, agent behavior, state
 
 ### Verified Milestone 2 Results
 
-**66 tests passed successfully.**
+**78 tests passed successfully.**
 
 The complete test suite was executed successfully in:
 
@@ -267,7 +270,7 @@ The complete test suite was executed successfully in:
 The Google Colab run completed with:
 
 ```text
-66 passed in 1.65s
+78 passed
 ```
 
 ### LangGraph Test Scenarios
@@ -316,7 +319,7 @@ A simulated temporary failure occurs during availability checking. The graph ret
 
 Two conversations using separate `thread_id` values execute independently and preserve their own state.
 
-The trace-generation script recorded **35 trace entries** during the verified Google Colab demonstration.
+The latest verified Google Colab demonstration generated **41 trace entries**. The count may change if the trace-generation script is updated.
 
 ---
 
@@ -332,7 +335,7 @@ This makes the workflow easier to inspect, test, and extend.
 
 However, the graph introduces additional implementation complexity and requires careful management of state, conditional routing, and execution budgets.
 
-The current implementation remains deterministic. Adding live LLM-based reasoning or a model-driven tool-selection loop would require further development and evaluation.
+The current implementation includes a deterministic `model_decision` mock that selects among workflow actions using tool results. Replacing this mock with a live LLM-driven tool-selection loop would require further development and evaluation.
 
 ---
 
@@ -365,12 +368,14 @@ TimePilot-AI/
 │   ├── test_tool_contracts.py
 │   ├── test_runtime_contracts.py
 │   ├── test_langgraph_agent.py
-│   └── test_langgraph_approval.py
+│   ├── test_langgraph_approval.py
+│   └── test_model_decision.py
 │
 └── docs/
     ├── milestone1_report.md
     ├── ai_usage.md
     ├── context_comparison.json
+    ├── milestone2_progress_report.md
     ├── langgraph_diagram.md
     ├── langgraph_traces.txt
     └── traces/
@@ -395,7 +400,7 @@ The prototype includes several safeguards:
 ### Current Limitations
 
 - The system uses deterministic scheduling logic rather than a live LLM.
-- It does not yet implement a model-driven reasoning and tool-selection loop.
+- The `model_decision` node is a deterministic mock; it is not a live LLM-driven reasoning or tool-selection loop.
 - The demonstration uses local JSON calendar data rather than a live calendar API.
 - The original agent's plan-bound approval mechanism and the LangGraph interrupt-based approval flow are separate implementations.
 - Approved calendar updates operate on prototype state and are not automatically synchronized with an external calendar service.
@@ -412,7 +417,8 @@ The repository contains the following supporting materials:
 | File | Description |
 |---|---|
 | `docs/milestone1_report.md` | Milestone 1 implementation report. |
-| `docs/ai_usage.md` | AI usage disclosure from the earlier development work. |
+| `docs/ai_usage.md` | AI usage disclosure for Milestones 1 and 2. |
+| `docs/milestone2_progress_report.md` | Milestone 2 progress, risks, testing, and team contributions. |
 | `docs/context_comparison.json` | Full-versus-reduced context comparison. |
 | `docs/traces/` | Original Milestone 1 execution traces. |
 | `docs/langgraph_diagram.md` | LangGraph workflow diagram. |
@@ -426,7 +432,7 @@ The repository contains the following supporting materials:
 
 **Milestone 1:** Completed — deterministic scheduling agent, tool contracts, runtime validation, session management, and execution traces.
 
-**Milestone 2:** LangGraph workflow implemented and tested — including conditional routing, interrupt/resume, checkpointing, retries, step-budget control, approval handling, and reproducible execution.
+**Milestone 2:** LangGraph workflow implemented and tested — including deterministic mock-model routing, conditional transitions, interrupt/resume, checkpointing, retries, step-budget control, approval handling, and reproducible execution.
 
 Future development may include LLM integration, retrieval capabilities, systematic evaluation, improved user interaction, and integration with external calendar services.
 
