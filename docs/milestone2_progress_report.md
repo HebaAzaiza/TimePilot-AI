@@ -63,11 +63,11 @@ Key remaining risks are the absence of live LLM-driven decision-making, incomple
 
 ### 6. Team Contributions
 
-| Team member | Contribution documented for this milestone |
+### 6. Team Contributions
+
+| Team member | Contribution |
 |---|---|
-| **Heba Azaiza** | Led technical implementation, integration, testing, and documentation. |
-| **Sirin Suleiman** | Participated in the project's development process as a team member. Specific responsibilities should be confirmed before final submission. |
+| **Heba Azaiza** | Led the technical implementation, LangGraph integration, automated testing, and documentation. |
+| **Sirin Suleiman** | Final review of project documentation and submission requirements, subject to completion. |
 
 Both students are responsible for understanding the system, its design decisions, and the submitted deliverables.
-
-**Submission note:** Replace the generic description of Sirin's contribution with her actual work before submitting. The final repository commit hash should also be recorded in the submission materials after the last push.
