@@ -164,9 +164,7 @@ Verification included:
 
 The four demonstrated paths were: **success**, **missing information → interrupt → resume**, **step-budget limit**, and **temporary tool failure → retry → success**.
 
-During development, Git synchronization and README merge conflicts were resolved. The LangGraph diagram was updated after adding `model_decision`. The revised agent, tests, traces, and diagram were committed and pushed to GitHub in commit `d17a5fc`.
-
-**Notebook publication status:** The diagram display and explanatory heading were added during a Colab session; their inclusion in the final repository notebook should be verified before submission. The Colab run confirms execution, but does not by itself confirm that notebook edits were committed to GitHub.
+During development, Git synchronization and README merge conflicts were resolved. The LangGraph diagram was updated after adding `model_decision`. The revised agent, tests, traces, and diagram were committed and pushed to GitHub.
 
 ## 5. Limitations and Responsibility
 
