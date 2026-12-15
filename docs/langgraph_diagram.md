@@ -1,47 +1,58 @@
 
 # TimePilot AI — LangGraph Diagram
 
+This diagram represents the current LangGraph workflow,
+including the deterministic mock model, tool calls,
+conditional routing, interrupts, and step-budget control.
+
 ```mermaid
 flowchart TD
     START([START]) --> B{Step budget available?}
-    B -- No --> LIMIT[Step Limit Reached]
-    B -- Yes --> LOAD[Load Calendar]
 
-    LOAD --> C{Calendar loaded?}
-    C -- No --> FINISH[Finish]
-    C -- Yes --> INFO[Check Information]
+    B -- No --> LIMIT[step_limit_reached]
+    B -- Yes --> LOAD[load_calendar]
 
-    INFO --> D{Information complete?}
-    D -- No --> INTERRUPT[Interrupt / Resume]
+    LOAD -- Error --> FINISH[finish]
+    LOAD -- Success --> INFO[check_information]
+
+    INFO -- Missing information --> INTERRUPT([interrupt / resume])
     INTERRUPT --> INFO
-    D -- Yes --> E{Step budget available?}
-    E -- No --> LIMIT
-    E -- Yes --> CHECK[Check Availability]
 
-    CHECK --> F{Availability result}
-    F -- Retryable error --> G{Retry and budget available?}
-    G -- Yes --> CHECK
-    G -- No --> FINISH
+    INFO -- Ready, budget available --> CHECK[check_availability]
+    INFO -- Budget exhausted --> LIMIT
+    INFO -- Invalid resume --> FINISH
 
-    F -- Success --> H{Reschedule required?}
-    H -- No --> FINISH
-    H -- Yes --> I{Budget available?}
-    I -- No --> LIMIT
-    I -- Yes --> EVAL[Evaluate Reschedule]
+    CHECK --> MODEL[model_decision]
 
-    EVAL --> J{Approval flow and suggestion?}
-    J -- No --> FINISH
-    J -- Yes --> K{Budget available?}
-    K -- No --> LIMIT
-    K -- Yes --> APPROVAL[Request Approval / Interrupt]
+    MODEL -- Retryable error, attempts remaining --> CHECK
+    MODEL -- Conflict and reschedule requested --> EVAL[evaluate_reschedule]
+    MODEL -- Available / no further action --> FINISH
+    MODEL -- Non-retryable error / retries exhausted --> FINISH
+    MODEL -- Step budget exhausted --> LIMIT
 
-    APPROVAL --> L{Approved?}
-    L -- No --> FINISH
-    L -- Yes --> M{Budget available?}
-    M -- No --> LIMIT
-    M -- Yes --> SAVE[Save Calendar Changes]
+    EVAL -- No approval flow / no suggestion --> FINISH
+    EVAL -- Approval required, budget available --> APPROVAL[request_approval]
+    EVAL -- Approval required, budget exhausted --> LIMIT
+
+    APPROVAL -- Rejected / invalid approval --> FINISH
+    APPROVAL -- Approved, budget available --> SAVE[save_calendar_changes]
+    APPROVAL -- Approved, budget exhausted --> LIMIT
 
     SAVE --> FINISH
     LIMIT --> FINISH
     FINISH --> END([END])
 ```
+
+## Notes
+
+- `model_decision` is a deterministic mock model.
+- `check_availability` returns its result to `model_decision`.
+- The model can retry availability checks, evaluate a
+  scheduling conflict, finish, or stop at the step limit.
+- Missing scheduling information triggers an interrupt
+  inside `check_information`.
+- `request_approval` also uses interrupt/resume.
+- Calendar changes are saved only after explicit approval.
+- `MemorySaver` supports checkpointing with `thread_id`.
+- Step-budget checks prevent additional tool calls
+  when the configured budget is exhausted.

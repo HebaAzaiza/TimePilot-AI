@@ -26,6 +26,8 @@ class AgentState(TypedDict, total=False):
     max_steps: int
     availability_attempts: int
     proposed_change: dict[str, Any]
+    next_action: str
+    decision_reason: str
 
 
 def route_before_loading(state: AgentState) -> str:
@@ -139,6 +141,57 @@ def check_availability_node(state: AgentState) -> dict:
         ),
         "steps": state.get("steps", 0) + 1,
         "availability_attempts": attempts,
+    }
+
+
+def model_decision(state: AgentState) -> dict:
+    """Deterministic mock model: choose the next action from tool results."""
+
+    result = state.get("result", {})
+    action = state.get("action", "check")
+    steps = state.get("steps", 0)
+    max_steps = state.get("max_steps", 10)
+
+    if steps >= max_steps:
+        return {
+            "next_action": "step_limit_reached",
+            "decision_reason": "The maximum step budget has been reached.",
+        }
+
+    if result.get("status") != "success":
+        if (
+            result.get("retryable") is True
+            and state.get("availability_attempts", 0)
+            < MAX_AVAILABILITY_ATTEMPTS
+        ):
+            return {
+                "next_action": "check_availability",
+                "decision_reason": "A temporary tool failure allows one retry.",
+            }
+
+        return {
+            "next_action": "finish",
+            "decision_reason": "The tool failed or retry attempts were exhausted.",
+        }
+
+    if result.get("available") is True:
+        return {
+            "next_action": "finish",
+            "decision_reason": "The requested time slot is available.",
+        }
+
+    if (
+        result.get("available") is False
+        and action in ("reschedule", "reschedule_and_apply")
+    ):
+        return {
+            "next_action": "evaluate_reschedule",
+            "decision_reason": "A conflict requires evaluating flexible events.",
+        }
+
+    return {
+        "next_action": "finish",
+        "decision_reason": "No additional scheduling action is required.",
     }
 
 
@@ -287,6 +340,7 @@ def build_graph():
     builder.add_node("load_calendar", load_calendar)
     builder.add_node("check_information", check_information)
     builder.add_node("check_availability", check_availability_node)
+    builder.add_node("model_decision", model_decision)
     builder.add_node("evaluate_reschedule", evaluate_reschedule_node)
     builder.add_node("request_approval", request_approval)
     builder.add_node("save_calendar_changes", save_calendar_changes_node)
@@ -321,9 +375,14 @@ def build_graph():
         },
     )
 
-    builder.add_conditional_edges(
+    builder.add_edge(
         "check_availability",
-        route_after_availability,
+        "model_decision",
+    )
+
+    builder.add_conditional_edges(
+        "model_decision",
+        lambda state: state["next_action"],
         {
             "finish": "finish",
             "check_availability": "check_availability",

@@ -45,6 +45,12 @@
   }
 }
 {
+  "model_decision": {
+    "next_action": "finish",
+    "decision_reason": "The requested time slot is available."
+  }
+}
+{
   "finish": {
     "status": "success"
   }
@@ -79,7 +85,7 @@
 }
 {
   "__interrupt__": [
-    "Interrupt(value={'message': 'Please provide the missing scheduling information.', 'missing_fields': ['start', 'end']}, id='7e2112e6b713a911f43f3c23dafd1cc7', response_schema=None)"
+    "Interrupt(value={'message': 'Please provide the missing scheduling information.', 'missing_fields': ['start', 'end']}, id='3f70bf813f3692e5e75ff89b021bd76d', response_schema=None)"
   ]
 }
 
@@ -102,6 +108,12 @@
     "status": "success",
     "steps": 3,
     "availability_attempts": 1
+  }
+}
+{
+  "model_decision": {
+    "next_action": "finish",
+    "decision_reason": "The requested time slot is available."
   }
 }
 {
@@ -205,6 +217,12 @@
   }
 }
 {
+  "model_decision": {
+    "next_action": "check_availability",
+    "decision_reason": "A temporary tool failure allows one retry."
+  }
+}
+{
   "check_availability": {
     "result": {
       "status": "success",
@@ -214,6 +232,12 @@
     "status": "success",
     "steps": 4,
     "availability_attempts": 2
+  }
+}
+{
+  "model_decision": {
+    "next_action": "finish",
+    "decision_reason": "The requested time slot is available."
   }
 }
 {
@@ -265,6 +289,12 @@
     "status": "success",
     "steps": 3,
     "availability_attempts": 1
+  }
+}
+{
+  "model_decision": {
+    "next_action": "finish",
+    "decision_reason": "The requested time slot is available."
   }
 }
 {
@@ -321,6 +351,12 @@
     "status": "success",
     "steps": 3,
     "availability_attempts": 1
+  }
+}
+{
+  "model_decision": {
+    "next_action": "finish",
+    "decision_reason": "The requested time slot is available."
   }
 }
 {
