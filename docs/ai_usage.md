@@ -65,7 +65,7 @@ AI suggestions were reviewed through actual project execution and testing.
 The verification activities included:
 
 - Running the automated test suite in a clean Google Colab environment.
-- Confirming that **44 out of 44 automated tests passed** (`44 passed in 0.14s`).
+- Confirming that **44 out of 44 automated tests passed** (`44 passed in 0.14s`) at the recorded Milestone 1 verification stage.
 - Testing the separation of two independent sessions.
 - Checking that changes to fixed events are rejected.
 - Checking that calendar changes require explicit user approval.
@@ -77,17 +77,17 @@ The verification activities included:
 - Comparing full and reduced context and recording whether the scheduling result remained the same.
 - Correcting code formatting, Git synchronization, and documentation issues encountered during development.
 
-The Colab demonstration also confirmed:
+The Milestone 1 Colab demonstration also confirmed:
 
 - **Success trace:** `approval_required`, 2 steps.
 - **Failure trace:** `error`, 1 step.
 - **Trace verification:** `All trace checks passed!`
 
-Test results reported above refer to observed executions, not results predicted by ChatGPT.
+These are historical Milestone 1 results, not the current Milestone 2 test count. Test results reported above refer to observed executions, not results predicted by ChatGPT.
 
 ## 6. Approval Enhancement
 
-The agent issues a per-session plan ID and approval token for rescheduling proposals. The caller must confirm the exact suggested move before sending these values back.
+The Milestone 1 agent issues a per-session plan ID and approval token for rescheduling proposals. The caller must confirm the exact suggested move before sending these values back.
 
 Eight additional regression tests cover token validation, replay, session isolation, plan mismatch, replacement, and history redaction. The underlying tools remain deterministic.
 
@@ -101,7 +101,7 @@ The timeout mechanism is cooperative: it detects exceeded time budgets at define
 
 Retry behavior is limited to transient failures in read-only operations. Calendar changes are not automatically retried to avoid the risk of duplicate modifications.
 
-The agent uses plan-bound approval with a session-specific `plan_id` and `approval_token`. The lower-level save tool retains a boolean approval parameter, while the agent validates the exact proposed change before applying it.
+The Milestone 1 agent uses plan-bound approval with a session-specific `plan_id` and `approval_token`. The lower-level save tool retains a boolean approval parameter, while the agent validates the exact proposed change before applying it. This description concerns the Milestone 1 agent and should not be interpreted as a claim that every approval mechanism is identical in the LangGraph workflow.
 
 ---
 
@@ -111,31 +111,35 @@ The agent uses plan-bound approval with a session-specific `plan_id` and `approv
 
 ChatGPT was used as a development and learning assistant to support the transition from the Milestone 1 agent to a LangGraph-based workflow.
 
-Assistance included understanding LangGraph concepts, reviewing implementation approaches, debugging, writing tests, interpreting execution results, and improving documentation.
+Assistance included understanding LangGraph concepts, reviewing implementation approaches, debugging, writing tests, interpreting execution results, and improving documentation. In a later iteration, AI assistance was also used to introduce and test an explicit `model_decision` node implementing deterministic mock-model routing.
 
 ## 2. Representative Prompts and Requests
 
 The following are paraphrased examples of development requests, not verbatim transcripts:
 
-1. How can the existing scheduling agent be represented as a LangGraph StateGraph with typed state and conditional edges?
+1. How can the existing scheduling agent be represented as a LangGraph `StateGraph` with typed state and conditional edges?
 2. How should the workflow handle missing information using `interrupt()` and `Command(resume)`?
 3. How can a checkpointed workflow preserve state while keeping separate conversations isolated?
 4. How can we implement controlled retries and stop execution when the step budget is exceeded?
 5. How can we test successful execution, missing information, temporary failures, and safe stopping using pytest?
-6. How can we generate execution traces and a Mermaid graph diagram?
-7. How can we prepare a reproducible Google Colab notebook for Milestone 2?
-8. How should the README and progress report reflect the current implementation and its limitations?
+6. How can a deterministic mock-model node use availability-tool results to decide whether to retry, evaluate rescheduling, stop, or finish?
+7. How can we add tests for the model-decision node, its graph connections, approval outcomes, and retry limits?
+8. How can we generate execution traces and update a Mermaid graph diagram to reflect the implemented workflow?
+9. How can we prepare and verify a reproducible Google Colab notebook for Milestone 2?
+10. How should the README, progress report, and AI usage appendix reflect the current implementation and its limitations?
 
 ## 3. AI-Assisted Work Incorporated
 
 AI assistance supported the development and review of:
 
-- `src/langgraph_agent.py` – LangGraph workflow, state transitions, checkpointing, interruption, resumption, and stopping conditions.
+- `src/langgraph_agent.py` – LangGraph workflow, typed state, model-decision routing, checkpointing, interruption, resumption, and stopping conditions.
 - `tests/test_langgraph_agent.py` – automated workflow tests.
 - `tests/test_langgraph_approval.py` – approval and rejection tests.
+- `tests/test_model_decision.py` – 12 additional tests for mock-model decisions, graph structure, retry behavior, approval outcomes, and step-budget handling.
 - `generate_traces.py` – generation of execution traces.
-- `docs/langgraph_diagram.md` – workflow visualization.
-- `TimePilot_AI_Milestone2_Demo.ipynb` – reproducible Google Colab demonstration.
+- `docs/langgraph_traces.txt` – recorded workflow updates, including required paths and thread isolation.
+- `docs/langgraph_diagram.md` – workflow diagram and accompanying explanation.
+- `TimePilot_AI_Milestone2_Demo.ipynb` – Google Colab demonstration and reproducibility checks.
 - `README.md` and `docs/milestone2_progress_report.md` – project documentation.
 
 AI assistance does not imply that every line of these files was generated by AI.
@@ -147,24 +151,30 @@ AI-generated suggestions were reviewed against actual code behavior and automate
 Verification included:
 
 - Running the complete automated test suite locally and in Google Colab.
-- Confirming **66 passing automated tests**.
-- Testing successful workflow execution.
-- Testing missing-information interruption and resumption.
-- Testing controlled retries after temporary failures.
+- Confirming **78 passing automated tests** in the updated version (`78 passed` in the Colab run on December 15, 2026), compared with 66 tests in an earlier iteration.
+- Testing successful workflow execution and availability checking.
+- Testing missing-information interruption and continuation with `Command(resume)`.
+- Testing controlled retries after a simulated temporary availability-tool failure.
 - Testing safe termination when the step budget is reached.
-- Testing approval and rejection paths.
-- Checking conversation isolation through separate checkpoint thread IDs.
-- Generating and reviewing execution traces.
+- Testing approval, rejection, and protection against an invalid approval event ID.
+- Checking conversation isolation through separate checkpoint `thread_id` values.
+- Checking that the `model_decision` node receives tool results and selects the appropriate next action.
+- Generating **41 trace entries**, including the four required demonstration paths and isolated-thread examples.
+- Displaying the actual LangGraph structure in Google Colab using `graph.get_graph().draw_mermaid_png()` during an interactive notebook session.
 
-During development, Git synchronization and README merge conflicts were also resolved. Documentation and code changes were checked before being committed.
+The four demonstrated paths were: **success**, **missing information → interrupt → resume**, **step-budget limit**, and **temporary tool failure → retry → success**.
+
+During development, Git synchronization and README merge conflicts were resolved. The LangGraph diagram was updated after adding `model_decision`. The revised agent, tests, traces, and diagram were committed and pushed to GitHub in commit `d17a5fc`.
+
+**Notebook publication status:** The diagram display and explanatory heading were added during a Colab session; their inclusion in the final repository notebook should be verified before submission. The Colab run confirms execution, but does not by itself confirm that notebook edits were committed to GitHub.
 
 ## 5. Limitations and Responsibility
 
-The current LangGraph workflow uses deterministic decision rules rather than a fully integrated LLM-driven model–tools loop.
+The LangGraph workflow includes a **deterministic mock model**, not a live LLM. Its `model_decision` node routes according to tool outputs and configured conditions; it is not evidence of natural-language reasoning or autonomous model-based planning.
 
-The project uses simulated calendar data and does not integrate with real calendar services. Checkpointing currently uses an in-memory mechanism.
+The project uses simulated calendar data and does not integrate with real calendar services. Checkpointing currently uses in-memory `MemorySaver`, not durable production persistence.
 
-Passing automated tests demonstrates the behavior covered by those tests, but does not automatically establish that every scenario from the original proposal has been fully evaluated.
+Passing automated tests demonstrates the behavior covered by those tests, but does not automatically establish that every scenario from the original proposal has been fully evaluated. The team remains responsible for verifying the final notebook, documentation, and repository contents.
 
 ---
 
