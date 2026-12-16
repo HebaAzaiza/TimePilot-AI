@@ -29,7 +29,7 @@ Milestone 1 received **90/100**. Feedback requested clearer scenario inputs and 
 
 ### 4. Verification and Success Metrics
 
-**78 automated tests passed** in Google Colab using deterministic mock mode (latest recorded run: **2.14s**). The project generated **41 trace entries** across five path files and a combined log, covering:
+**78 automated tests passed** in Google Colab using deterministic mock mode. The project generated **41 trace entries** across five path files and a combined log, covering:
 
 1. Successful execution.
 2. Missing information → `interrupt()` → `Command(resume=...)`.
