@@ -1,9 +1,14 @@
 
 # TimePilot AI — LangGraph Diagram
 
-This diagram represents the current LangGraph workflow,
-including the deterministic mock model, tool calls,
-conditional routing, interrupts, and step-budget control.
+**Course:** AI Agents  
+**Project:** TimePilot AI – Adaptive Weekly Rescheduling Agent  
+**Team members:** Heba Azaiza and Sirin Suleiman  
+**Milestone:** 2
+
+---
+
+This diagram represents the current LangGraph workflow, including the deterministic mock model, tool calls, conditional routing, interrupts, and step-budget control.
 
 ```mermaid
 flowchart TD
