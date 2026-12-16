@@ -1,0 +1,76 @@
+
+=== PATH 4: TEMPORARY FAILURE AND RETRY ===
+{
+  "load_calendar": {
+    "calendar": {
+      "events": [
+        {
+          "id": 1,
+          "title": "University Lecture",
+          "day": "Monday",
+          "start": "09:00",
+          "end": "11:00",
+          "fixed": true
+        },
+        {
+          "id": 2,
+          "title": "Study Session",
+          "day": "Tuesday",
+          "start": "14:00",
+          "end": "16:00",
+          "fixed": false
+        }
+      ]
+    },
+    "status": "calendar_loaded",
+    "steps": 1
+  }
+}
+{
+  "check_information": {
+    "status": "ready",
+    "steps": 2
+  }
+}
+{
+  "check_availability": {
+    "result": {
+      "status": "error",
+      "error_type": "TEMPORARY_FAILURE",
+      "message": "Simulated temporary tool failure.",
+      "retryable": true
+    },
+    "status": "error",
+    "steps": 3,
+    "availability_attempts": 1
+  }
+}
+{
+  "model_decision": {
+    "next_action": "check_availability",
+    "decision_reason": "A temporary tool failure allows one retry."
+  }
+}
+{
+  "check_availability": {
+    "result": {
+      "status": "success",
+      "available": true,
+      "conflicts": []
+    },
+    "status": "success",
+    "steps": 4,
+    "availability_attempts": 2
+  }
+}
+{
+  "model_decision": {
+    "next_action": "finish",
+    "decision_reason": "The requested time slot is available."
+  }
+}
+{
+  "finish": {
+    "status": "success"
+  }
+}

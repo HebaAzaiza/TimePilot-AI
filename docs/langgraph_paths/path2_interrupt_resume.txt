@@ -1,0 +1,66 @@
+
+=== PATH 2A: INTERRUPT ===
+{
+  "load_calendar": {
+    "calendar": {
+      "events": [
+        {
+          "id": 1,
+          "title": "University Lecture",
+          "day": "Monday",
+          "start": "09:00",
+          "end": "11:00",
+          "fixed": true
+        },
+        {
+          "id": 2,
+          "title": "Study Session",
+          "day": "Tuesday",
+          "start": "14:00",
+          "end": "16:00",
+          "fixed": false
+        }
+      ]
+    },
+    "status": "calendar_loaded",
+    "steps": 1
+  }
+}
+{
+  "__interrupt__": [
+    "Interrupt(value={'message': 'Please provide the missing scheduling information.', 'missing_fields': ['start', 'end']}, id='ecf9b23e5605273782109e9db0bb4bf1', response_schema=None)"
+  ]
+}
+
+=== PATH 2B: RESUME ===
+{
+  "check_information": {
+    "start": "12:00",
+    "end": "13:00",
+    "status": "ready",
+    "steps": 2
+  }
+}
+{
+  "check_availability": {
+    "result": {
+      "status": "success",
+      "available": true,
+      "conflicts": []
+    },
+    "status": "success",
+    "steps": 3,
+    "availability_attempts": 1
+  }
+}
+{
+  "model_decision": {
+    "next_action": "finish",
+    "decision_reason": "The requested time slot is available."
+  }
+}
+{
+  "finish": {
+    "status": "success"
+  }
+}

@@ -1,0 +1,48 @@
+
+=== PATH 3: STEP LIMIT ===
+{
+  "load_calendar": {
+    "calendar": {
+      "events": [
+        {
+          "id": 1,
+          "title": "University Lecture",
+          "day": "Monday",
+          "start": "09:00",
+          "end": "11:00",
+          "fixed": true
+        },
+        {
+          "id": 2,
+          "title": "Study Session",
+          "day": "Tuesday",
+          "start": "14:00",
+          "end": "16:00",
+          "fixed": false
+        }
+      ]
+    },
+    "status": "calendar_loaded",
+    "steps": 1
+  }
+}
+{
+  "check_information": {
+    "status": "ready",
+    "steps": 2
+  }
+}
+{
+  "step_limit_reached": {
+    "status": "step_limit_reached",
+    "result": {
+      "message": "Maximum step budget reached.",
+      "steps_used": 2
+    }
+  }
+}
+{
+  "finish": {
+    "status": "step_limit_reached"
+  }
+}
