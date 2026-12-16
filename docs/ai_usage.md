@@ -172,7 +172,7 @@ During development, Git synchronization and README merge conflicts were resolved
 
 The baseline agent uses deterministic mock routing. An optional live Gemini mode is integrated into the existing LangGraph `model_decision` node, rather than implemented as a separate demonstration unrelated to the graph.
 
-The mode is controlled through `TIMEPILOT_MODEL_MODE`, with `mock` as the default and `gemini` for optional live execution.
+The integration is configured to use **`gemini-2.5-flash`**. The mode is controlled through `TIMEPILOT_MODEL_MODE`, with `mock` as the default and `gemini` for optional live execution.
 
 In Google Colab, the API key is accessed through a Secret named `GEMINI_API_KEY`. The notebook uses `RUN_GEMINI_DEMO = False` by default, allowing ordinary tests and traces to run without an API key.
 
@@ -182,11 +182,13 @@ During an interactive run with `RUN_GEMINI_DEMO = True`, the team observed:
 Gemini demo enabled (key hidden).
 Final status: success
 Selected action: finish
-Decision reason: Gemini: The availability check was successful and showed the slot is available with no conflicts, completing the necessary step in the workflow.
+Decision reason: Gemini: The availability check was successful and showed the slot is available with no conflicts, completing the necessary steps of the workflow.
 LIVE GEMINI RESPONSE CONFIRMED
 ```
 
-This verifies **one successful live Gemini request for a read-only availability-check scenario**. It does not demonstrate full live-model coverage of rescheduling, approval, or calendar modification.
+This verifies **one successful live Gemini request for a read-only availability-check scenario**. In that scenario, the permitted action list contained only `finish`, so the demonstration confirms an actual model call and valid response, **not a choice between multiple available actions**.
+
+It does not demonstrate full live-model coverage of rescheduling, approval, or calendar modification.
 
 Model routing is restricted to supported actions, and failed or invalid model decisions fall back to deterministic behavior. A fallback is not counted as a successful live-model request.
 
@@ -194,9 +196,11 @@ The **78 automated tests and 41 trace entries** refer to the deterministic basel
 
 ## 6. Limitations and Responsibility
 
-The `model_decision` node supports deterministic mock routing and optional live Gemini routing. One successful live demonstration does not establish autonomous planning, complete live-model coverage, or general model reliability.
+The `model_decision` node supports deterministic mock routing and optional live Gemini routing. The optional model operates within a restricted set of allowed actions; it does not autonomously select arbitrary tools or determine their arguments.
 
-The specific Gemini model identifier and broader performance metrics are not claimed without recorded evidence.
+One successful live demonstration does not establish autonomous planning, complete live-model coverage, or general model reliability.
+
+The Gemini integration is configured to use `gemini-2.5-flash`. Broader performance metrics are not claimed without systematic evaluation.
 
 The project uses simulated calendar data rather than a real calendar service. Checkpointing uses in-memory `MemorySaver`, not durable production persistence.
 
@@ -216,15 +220,17 @@ Representative prompts, incorporated work, corrections, verification activities,
 
 Claude was used as a secondary AI assistant to review the Milestone 2 implementation and documentation against the assignment requirements.
 
-Its feedback helped identify areas requiring clarification or improvement, including optional live-model integration, execution-trace organization, and documentation consistency. Suggestions were evaluated and incorporated where appropriate, followed by testing and verification.
+Its feedback helped identify areas requiring clarification, including the limited scope of optional live-model routing, execution-trace consistency, and documentation accuracy.
 
-Claude's review was not treated as independent proof of correctness.
+The review findings were considered alongside the project's existing tests and recorded execution results. Claude's review was not treated as independent proof of complete correctness.
 
 ## Gemini (Google) — Optional Runtime Model
 
-Gemini was integrated as an optional runtime model inside the LangGraph `model_decision` node, not as a separate coding assistant.
+Gemini (`gemini-2.5-flash`) was integrated as an optional runtime model inside the LangGraph `model_decision` node, not as a separate coding assistant.
 
 One successful live availability-check scenario was observed in Google Colab. The default workflow and all 78 automated tests use deterministic mock routing.
+
+In the recorded live scenario, only the `finish` action was permitted. The demonstration therefore confirms a live model response, but not independent selection among multiple actions.
 
 This demonstration does not establish reliability across all scheduling or approval scenarios.
 
