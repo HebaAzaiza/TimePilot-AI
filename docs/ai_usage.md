@@ -91,7 +91,7 @@ Eight additional regression tests covered token validation, replay, session isol
 
 ## 7. Limitations and Transparency
 
-Milestone 1 primarily uses deterministic, rule-based behavior and simulated components. An optional real-model demonstration was also run for a read-only availability request; this does not establish complete live-model integration.
+Milestone 1 primarily uses deterministic, rule-based behavior and simulated components.
 
 The context comparison was limited and illustrative, not proof of general equivalence between full and reduced context.
 
@@ -155,7 +155,7 @@ AI-generated suggestions were reviewed against observed code behavior and test r
 Verification included:
 
 - Running automated tests locally and in Google Colab.
-- Confirming **82 passing automated tests** in Google Colab (`82 passed in 3.43s`), compared with 78 before the four additional Gemini-mode tests.
+- Confirming **82 passing automated tests** in Google Colab (`82 passed in 1.68s`), compared with 78 before the four additional simulated Gemini-mode tests.
 - Testing successful workflow execution and availability checking.
 - Testing missing-information interruption and continuation with `Command(resume=...)`.
 - Testing retries after a simulated transient tool failure.
@@ -250,9 +250,9 @@ Representative prompts, incorporated work, corrections, verification activities,
 
 Claude was used as a secondary AI assistant to review the Milestone 2 implementation and documentation against the assignment requirements.
 
-Its feedback helped identify areas requiring clarification, including the limited scope of optional live-model routing, execution-trace consistency, and documentation accuracy.
+Its feedback was used to identify potential improvements in model-routing verification, test coverage, execution-trace consistency, and documentation clarity.
 
-The review findings were considered alongside the project's existing tests and recorded execution results. Claude's review was not treated as independent proof of complete correctness.
+The feedback was evaluated against the project's actual implementation, automated tests, and observed execution results. Claude's review was not treated as independent proof of correctness or complete requirement coverage.
 
 ## Gemini (Google) — Optional Runtime Model
 
