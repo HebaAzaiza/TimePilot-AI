@@ -531,6 +531,102 @@ def test_graph_stops_when_step_budget_reached(monkeypatch):
 
 
 
+def test_gemini_conflict_can_choose_reschedule(monkeypatch):
+    from src import langgraph_agent
+
+    monkeypatch.setenv("TIMEPILOT_MODEL_MODE", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    def fake_gemini(state, allowed_actions):
+        assert allowed_actions == ["evaluate_reschedule", "finish"]
+        return {
+            "next_action": "evaluate_reschedule",
+            "decision_reason": "Gemini mock: evaluate conflict",
+        }
+
+    monkeypatch.setattr(langgraph_agent, "gemini_decision", fake_gemini)
+
+    result = langgraph_agent.model_decision({
+        "action": "reschedule",
+        "result": {"status": "success", "available": False},
+        "steps": 2,
+        "max_steps": 10,
+    })
+
+    assert result["next_action"] == "evaluate_reschedule"
+
+
+def test_gemini_retry_can_choose_finish(monkeypatch):
+    from src import langgraph_agent
+
+    monkeypatch.setenv("TIMEPILOT_MODEL_MODE", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    def fake_gemini(state, allowed_actions):
+        assert allowed_actions == ["check_availability", "finish"]
+        return {
+            "next_action": "finish",
+            "decision_reason": "Gemini mock: stop retrying",
+        }
+
+    monkeypatch.setattr(langgraph_agent, "gemini_decision", fake_gemini)
+
+    result = langgraph_agent.model_decision({
+        "action": "check",
+        "result": {"status": "error", "retryable": True},
+        "availability_attempts": 1,
+        "steps": 2,
+        "max_steps": 10,
+    })
+
+    assert result["next_action"] == "finish"
+
+
+def test_gemini_failure_uses_deterministic_fallback(monkeypatch):
+    from src import langgraph_agent
+
+    monkeypatch.setenv("TIMEPILOT_MODEL_MODE", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    def failing_gemini(state, allowed_actions):
+        raise ValueError("Invalid Gemini response")
+
+    monkeypatch.setattr(langgraph_agent, "gemini_decision", failing_gemini)
+
+    result = langgraph_agent.model_decision({
+        "action": "reschedule",
+        "result": {"status": "success", "available": False},
+        "steps": 2,
+        "max_steps": 10,
+    })
+
+    assert result["next_action"] == "evaluate_reschedule"
+    assert "Gemini fallback" in result["decision_reason"]
+
+
+def test_gemini_cannot_override_step_limit(monkeypatch):
+    from src import langgraph_agent
+
+    monkeypatch.setenv("TIMEPILOT_MODEL_MODE", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    def forbidden_call(state, allowed_actions):
+        raise AssertionError("Gemini must not run after step limit")
+
+    monkeypatch.setattr(langgraph_agent, "gemini_decision", forbidden_call)
+
+    result = langgraph_agent.model_decision({
+        "action": "reschedule",
+        "result": {"status": "success", "available": False},
+        "steps": 10,
+        "max_steps": 10,
+    })
+
+    assert result["next_action"] == "step_limit_reached"
+
+
+
+
 
 
 
