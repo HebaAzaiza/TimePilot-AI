@@ -109,6 +109,8 @@ The Milestone 1 agent uses plan-bound approval with a session-specific `plan_id`
 
 ## 1. Purpose of AI Assistance
 
+**AI tool and model:** ChatGPT (OpenAI). The exact model version used across the development conversations was not consistently recorded; therefore, no specific model version is claimed.
+
 ChatGPT was used as a development and learning assistant to support the transition from the Milestone 1 agent to a LangGraph-based workflow.
 
 Assistance included understanding LangGraph concepts, reviewing implementation approaches, debugging, writing tests, interpreting execution results, and improving documentation. In a later iteration, AI assistance was also used to introduce and test an explicit `model_decision` node implementing deterministic mock-model routing.
