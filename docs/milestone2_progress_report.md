@@ -23,13 +23,15 @@ Milestone 1 received **90/100**. Feedback requested clearer scenario inputs and 
 | `check_availability` | Implemented and tested |
 | `evaluate_reschedule` | Implemented and tested |
 | `save_calendar_changes` | Implemented and tested; approval required |
-| `model_decision` | Mock default; optional bounded Gemini mode |
+| `model_decision` | Mock default; optional bounded Gemini mode, with simulated routing tests and a live two-option demonstration |
 | External calendar API | Not implemented; local JSON used |
 | Durable checkpoints | Not implemented; `MemorySaver` used |
 
 ### 4. Verification and Success Metrics
 
-**78 automated tests passed** in Google Colab using deterministic mock mode. The project generated **41 trace entries** across five path files and a combined log, covering:
+**82 automated tests passed** in Google Colab (`82 passed in 3.43s`). The suite includes four additional tests for the optional Gemini routing mode using a simulated model response, covering permitted action choices, deterministic fallback after a model error, and step-limit enforcement.
+
+The project generated **41 trace entries** across five path files and a combined log, covering:
 
 1. Successful execution.
 2. Missing information → `interrupt()` → `Command(resume=...)`.
@@ -39,7 +41,9 @@ Milestone 1 received **90/100**. Feedback requested clearer scenario inputs and 
 
 Additional tests cover approval and rejection before calendar changes. Evidence is available in `docs/langgraph_paths/`, `docs/langgraph_traces.txt`, and `docs/langgraph_diagram.md`.
 
-One optional live Gemini availability-check scenario was verified separately; it is **not** included in the 78 automated mock-mode tests.
+Optional live Gemini demonstrations were verified separately from the automated test suite. In the newer demonstration, Gemini received two permitted actions—`evaluate_reschedule` and `finish`—and selected `evaluate_reschedule` in response to a simulated calendar conflict. The LangGraph workflow then executed the rescheduling-evaluation tool and stopped when no alternative was available.
+
+These live demonstrations are **not included in the 82 automated tests**. The automated Gemini-mode tests use simulated model responses rather than live API calls.
 
 **Updated success target:** 100% success across seven predefined scenarios, zero constraint violations, and zero unauthorized saves. Full evaluation of the seven original scenarios remains pending.
 
