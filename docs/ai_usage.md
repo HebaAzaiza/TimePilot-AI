@@ -210,3 +210,5 @@ Its assistance included explanations, planning, code suggestions, debugging, tes
 AI-generated suggestions were not treated as automatically correct. The submitted code, tests, and documented results remain subject to verification by the project team.
 
 ChatGPT was the reported development assistant. Gemini was used as an optional runtime model for a live LangGraph demonstration, not documented here as a separate coding assistant. The team should confirm whether any additional development assistants were used before submission.
+
+**Additional AI-Assisted Review:** Claude (Anthropic) was used as a secondary AI assistant to review the Milestone 2 implementation and documentation against the assignment requirements. Its feedback helped identify areas requiring clarification or improvement, including optional live-model integration, execution-trace organization, and documentation consistency. Suggestions were evaluated and implemented where appropriate, followed by project testing and verification.
