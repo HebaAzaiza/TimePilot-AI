@@ -121,6 +121,8 @@ The workflow uses a typed state structure containing information such as:
 
 LangGraph's checkpointing mechanism preserves conversation state and supports resuming interrupted executions.
 
+**Reducer design decision:** The current LangGraph workflow executes nodes sequentially and updates state fields by replacing their values. It does not accumulate message histories or tool-result lists, and no parallel branches write to the same state field. Therefore, custom reducers are not required for the current implementation.
+
 ### Workflow Nodes
 
 The graph includes the following main operations:
