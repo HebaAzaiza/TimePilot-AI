@@ -336,6 +336,7 @@ In Milestone 2, the same workflow was reorganized using LangGraph's `StateGraph`
 **What became more complex:** The implementation requires explicit state definitions, routing functions, step-budget management, and careful coordination between nodes.
 
 The current `model_decision` node uses deterministic mock-model logic rather than a live LLM. Integrating a live model remains future work.
+
 ---
 
 ## 10. Project Structure
