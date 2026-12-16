@@ -260,7 +260,8 @@ python generate_traces.py
 
 The generated execution traces are written to:
 
-`docs/langgraph_traces.txt`
+- `docs/langgraph_traces.txt` — Combined execution traces.
+- `docs/langgraph_paths/` — Individual execution traces for each demonstration path.
 
 ---
 
@@ -280,7 +281,7 @@ The complete test suite was executed successfully in:
 The latest reported Google Colab run completed with:
 
 ```text
-78 passed in 2.91s
+78 passed in 3.45s
 ```
 
 Separately, an optional live Gemini demonstration completed successfully, with the notebook reporting `LIVE GEMINI RESPONSE CONFIRMED`. This is a single demonstrated live path; the 78 automated tests do not establish coverage of the live API mode.
@@ -308,6 +309,14 @@ These scenarios demonstrate controlled execution, state preservation, and safe t
 LangGraph execution traces are generated using the `generate_traces.py` script.
 
 **[View LangGraph Execution Traces](docs/langgraph_traces.txt)**
+
+**Individual execution traces:**
+
+- [Path 1 — Successful Execution](docs/langgraph_paths/path1_success.txt)
+- [Path 2 — Interrupt and Resume](docs/langgraph_paths/path2_interrupt_resume.txt)
+- [Path 3 — Step-Budget Limit](docs/langgraph_paths/path3_step_limit.txt)
+- [Path 4 — Temporary Failure and Retry](docs/langgraph_paths/path4_retry.txt)
+- [Path 5 — Isolated Conversations](docs/langgraph_paths/path5_isolated_threads.txt)
 
 The trace demonstration includes:
 
@@ -388,6 +397,12 @@ TimePilot-AI/
     ├── milestone2_progress_report.md
     ├── langgraph_diagram.md
     ├── langgraph_traces.txt
+    ├── langgraph_paths/
+    │   ├── path1_success.txt
+    │   ├── path2_interrupt_resume.txt
+    │   ├── path3_step_limit.txt
+    │   ├── path4_retry.txt
+    │   └── path5_isolated_threads.txt
     └── traces/
         ├── success_trace.json
         └── failure_trace.json
@@ -434,6 +449,7 @@ The repository contains the following supporting materials:
 | `docs/traces/` | Original Milestone 1 execution traces. |
 | `docs/langgraph_diagram.md` | LangGraph workflow diagram. |
 | `docs/langgraph_traces.txt` | Recorded LangGraph execution traces. |
+| `docs/langgraph_paths/` | Individual LangGraph traces for all five demonstration paths. |
 | `generate_traces.py` | Reproducible trace-generation script. |
 | `TimePilot_AI_Milestone2_Demo.ipynb` | Google Colab reproducibility notebook, including an optional Gemini demo. |
 
