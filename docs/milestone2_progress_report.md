@@ -1,73 +1,52 @@
 # TimePilot AI — Milestone 2 Progress Report
 
-**Project:** TimePilot AI — Adaptive Weekly Rescheduling Agent  
+**Project:** TimePilot AI – Adaptive Weekly Rescheduling Agent  
 **Course:** AI Agents  
 **Team:** Heba Azaiza and Sirin Suleiman  
-**Date:** December 15, 2026
+**Date:** December 16, 2026
 
-### 1. Proposal vs. Implementation
+### 1. Progress Against the Approved Proposal
 
-TimePilot AI was proposed as a single-agent system that helps students adjust weekly schedules while respecting fixed events, deadlines, availability constraints, and user approval.
+TimePilot AI is a single-agent scheduling assistant designed to adjust students' weekly calendars while respecting fixed events, availability constraints, deadlines, and user approval.
 
-Milestone 1 established four scheduling tools, JSON Schema contracts, runtime validation, session management, error handling, and plan-bound approval controls.
+Milestone 1 implemented four validated scheduling tools, session management, error handling, and plan-bound approval. Milestone 2 converted the workflow into a LangGraph `StateGraph` with typed state, conditional edges, step limits, `MemorySaver` checkpointing, `interrupt()` / `Command(resume)`, retries, and approval before saving.
 
-In Milestone 2, we implemented a LangGraph `StateGraph` with typed state, conditional routing, checkpointing through `MemorySaver`, step-budget enforcement, `interrupt` / `Command(resume)`, controlled retries, and an approval-gated save operation. The workflow integrates all four scheduling tools.
+The `model_decision` node implements **deterministic mock-model routing** based on tool results. Live LLM decision-making remains future work.
 
-The graph now includes a `model_decision` node that acts as a **deterministic mock model**. It examines the availability tool's result and chooses whether to finish, retry a temporary failure, evaluate a scheduling conflict, or stop when the step budget is exhausted. This demonstrates a model–tool decision loop without claiming live LLM integration. A live LLM-driven decision loop remains future work.
+### 2. Milestone 1 Feedback and Changes
 
-### 2. Milestone 1 Feedback
+The approved proposal received **90/100**. Feedback requested precise scenario inputs and expected outputs, explicit protection against unauthorized changes to fixed events, and clearer decisions between direct scheduling, moving, and splitting tasks.
 
-Our proposal was approved with a grade of **90/100**. The lecturer highlighted approval-token protection, fixed-event safeguards, and the inclusion of impossible-request and prompt-injection scenarios.
-
-Three improvements were recommended:
-
-- Define precise initial calendars and expected outcomes, including dates and times.
-- Add an explicit unauthorized-action test involving a fixed event.
-- Clarify how the model chooses between direct scheduling, moving, and splitting tasks, including the reasoning behind each choice.
-
-The implementation includes fixed-event protection and automated workflow tests. Full verification of the lecturer's specific scenarios and richer decisions between direct scheduling, moving, and splitting tasks remains outstanding.
+Fixed-event protection and related tests are implemented. Full evaluation of the original scenarios and richer scheduling-choice explanations remain incomplete.
 
 ### 3. Tool and Component Status
 
-| Tool / component | Status | Notes |
-|---|---|---|
-| `read_week_calendar` | Implemented and tested | Reads the local JSON calendar. |
-| `check_availability` | Implemented and tested | Checks requested time slots and reports conflicts. |
-| `evaluate_reschedule` | Implemented and tested | Evaluates rescheduling options using deterministic logic. |
-| `save_calendar_changes` | Implemented and tested | Calendar modifications are gated by explicit approval. |
-| `model_decision` | Implemented as a deterministic mock | Routes based on tool results, retry eligibility, conflict status, and step budget. |
-| Live LLM integration | Not implemented | Planned enhancement; not required to run the current demo. |
-| External calendar integration | Not implemented | Current demonstration uses local JSON data. |
-| Persistent external checkpoint storage | Not implemented | Current LangGraph workflow uses in-memory `MemorySaver`. |
+| Tool / component | Status |
+|---|---|
+| `read_week_calendar` | Implemented and tested |
+| `check_availability` | Implemented and tested |
+| `evaluate_reschedule` | Implemented and tested; deterministic |
+| `save_calendar_changes` | Implemented and tested; approval-gated |
+| `model_decision` | Implemented as a deterministic mock |
+| Live LLM, external calendar, durable checkpoint storage | Not implemented; future work |
 
-### 4. Testing and Success Metrics
+### 4. Verification and Success Metric
 
-The project currently has **78 passing automated tests**, verified locally and in Google Colab. The latest Colab run reported **78 passed in 2.03s**, and the trace generator produced **41 trace entries**.
+**78 automated tests passed** in Google Colab. The trace generator produced **41 entries**, demonstrating success, missing information with interrupt/resume, step-budget exhaustion, and transient tool failure with retry. Additional tests cover approval, rejection, and isolated `thread_id` sessions.
 
-The demonstrated LangGraph paths include:
+The original success target remains **100% success on seven predefined scenarios, with zero constraint violations or unauthorized saves**. Completion of the automated test suite does not establish full verification of those seven scenarios.
 
-1. **Success:** a valid availability request completes successfully.
-2. **Missing information:** the workflow interrupts for missing scheduling fields and continues after `Command(resume)`.
-3. **Step-budget limit:** the workflow stops safely when the configured budget is reached.
-4. **Temporary tool failure:** the mock model selects a controlled retry and the workflow recovers.
+### 5. Next Steps and Risks (Lessons 6–9)
 
-Additional tests cover approval and rejection, the `model_decision` routing logic, and isolated conversation states using distinct `thread_id` values.
+Planned work includes systematic scenario evaluation, improved scheduling-choice explanations, structured input validation, retrieval only where useful, and deployment planning. Multi-agent architecture is not currently justified.
 
-The original proposal defined a target of **100% success across seven predefined scenarios**, with no constraint violations or unauthorized saves. This remains the scenario-based evaluation target. Passing the automated test suite does not, by itself, establish that all seven original scenarios have been evaluated exactly as proposed.
-
-### 5. Remaining Work and Risks
-
-For Lessons 6–9, planned work includes systematic scenario-based evaluation, improving decision quality and explaining scheduling choices, considering retrieval where relevant, and improving deployment readiness. Structured parsing and validation will continue to be refined as needed. A multi-agent architecture is not currently planned because the approved design uses one agent.
-
-Key remaining risks are the absence of live LLM-driven decision-making, incomplete verification against all seven original scenarios, limited support for explaining choices among direct scheduling, moving, and splitting, and reliance on local JSON calendar data and in-memory checkpointing rather than durable external integrations.
-
-### 6. Team Contributions
+Main risks are limited decision flexibility, lack of live LLM integration, incomplete original-scenario evaluation, and reliance on local JSON data and in-memory checkpoints.
 
 ### 6. Team Contributions
 
 | Team member | Contribution |
 |---|---|
-| **Heba Azaiza** | Led the technical implementation, LangGraph integration, automated testing, and documentation. |
-| **Sirin Suleiman** | Final review of project documentation and submission requirements, subject to completion. |
+| **Heba Azaiza** | Led implementation, LangGraph integration, testing, and documentation. |
+| **Sirin Suleiman** | Final documentation and submission review, pending completion. |
 
-Both students are responsible for understanding the system, its design decisions, and the submitted deliverables.
+Both students are responsible for understanding the submitted system and deliverables.
