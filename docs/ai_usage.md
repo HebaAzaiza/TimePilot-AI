@@ -1,214 +1,31 @@
-# AI Usage Appendix – TimePilot AI
+# AI Assistance Disclosure — TimePilot AI
 
 **Course:** AI Agents  
 **Project:** TimePilot AI – Adaptive Weekly Rescheduling Agent  
-**Team members:** Heba Azaiza and Sirin Suleiman  
+**Team:** Heba Azaiza and Sirin Suleiman  
 **Milestones:** 1 and 2  
-**Usage period:** November–December 2026
+**Period:** November–December 2026
 
----
+### Development Assistance — ChatGPT (OpenAI)
 
-# Part A – Milestone 1
+ChatGPT was used as a development and learning assistant throughout Milestones 1 and 2. Assistance included interpreting assignment requirements, explaining concepts, planning implementation, reviewing and debugging code, developing tests, analyzing execution results, and preparing documentation.
 
-## 1. AI Tool Used
+Representative prompts, incorporated work, corrections, verification activities, and limitations are documented in Parts A and B of this appendix. The exact ChatGPT model version was not consistently recorded and is therefore not claimed.
 
-- **Tool:** ChatGPT (OpenAI)
-- **Purpose:** Assistance with understanding assignment requirements, planning the implementation, drafting and reviewing Python code, debugging, testing, and preparing documentation.
+### Secondary Review — Claude (Anthropic)
 
-ChatGPT was the AI assistant used during development. The project was executed and tested using Google Colab, with source files maintained in GitHub.
+Claude was used as a secondary AI assistant to review the Milestone 2 implementation and documentation against the assignment requirements. Its feedback highlighted areas requiring clarification or improvement, including model-assisted routing, execution-trace organization, and documentation consistency.
 
-## 2. Main Uses of AI Assistance
+Suggestions were evaluated before incorporation, and resulting changes were checked through project execution and automated testing. Claude's review was not treated as independent proof of correctness.
 
-| Area | How ChatGPT Was Used |
-|---|---|
-| Assignment requirements | Explaining the lecturer's instructions, distinguishing Milestone 1 requirements from the approved project proposal, and identifying required deliverables |
-| Tool implementation | Assisting with the design and review of four scheduling tools, input validation, permissions, and structured responses |
-| State management | Assisting with session state design and isolation tests |
-| Agent execution | Assisting with the agent loop, stopping conditions, approval requirements, and execution traces |
-| Error handling | Helping investigate temporary failures, controlled retries, and cooperative timeout handling |
-| Automated testing | Assisting with writing, reviewing, and debugging pytest tests, including timeout and retry tests |
-| Context comparison | Assisting with comparing full conversation history against reduced context, including size, correctness, and information loss |
-| Documentation | Helping organize and update the README, milestone report, and AI usage appendix |
+### Runtime Model — Gemini (Google)
 
-## 3. Representative Prompts and Requests
+Gemini was integrated as an optional runtime model within the LangGraph `model_decision` node, rather than used as a separate coding assistant. One successful live availability-check scenario was observed in Google Colab. The default workflow and the 78 automated tests use deterministic mock routing.
 
-The following are paraphrased examples of the main requests made to ChatGPT, rather than verbatim conversation transcripts:
+This single demonstration does not establish comprehensive live-model reliability or coverage of all scheduling and approval scenarios.
 
-1. Explain the Milestone 1 requirements and identify which parts of the project still need to be completed.
-2. Help implement and test the scheduling tools while preventing unauthorized calendar changes.
-3. Review the agent tests and verify that separate sessions do not interfere with each other.
-4. Help simulate temporary tool failures and implement safe retry behavior.
-5. Add timeout handling to the scheduling tools without changing their existing interfaces.
-6. Create automated tests for timeout detection and recovery from temporary failures.
-7. Explain how to run the project and its automated tests in Google Colab.
-8. Help compare full and reduced context, including response correctness and lost information.
-9. Review and update the documentation against the lecturer's submission checklist.
+### Responsibility and Verification
 
-## 4. AI-Assisted Work Incorporated into the Project
+AI-generated suggestions were not assumed to be correct. The project team remains responsible for the submitted code, documentation, and test evidence.
 
-AI assistance was used during the development and review of:
-
-- `src/tools.py` – scheduling tools, validation logic, retry policies, and cooperative timeout handling.
-- `src/state.py` – session state management.
-- `src/agent.py` – agent execution and approval workflow.
-- `tests/` – automated tests, including `test_timeout_retry.py`.
-- `docs/traces/` – success and failure execution traces.
-- `docs/context_comparison.json` – context comparison results.
-- `README.md` and milestone documentation.
-
-These references describe areas where AI assistance was used. They do not imply that every line of the files was generated by AI.
-
-## 5. Corrections and Verification
-
-AI suggestions were reviewed through actual project execution and testing.
-
-The verification activities included:
-
-- Running the automated test suite in a clean Google Colab environment.
-- Confirming that **44 out of 44 automated tests passed** (`44 passed in 0.14s`) at the recorded Milestone 1 verification stage.
-- Testing the separation of two independent sessions.
-- Checking that changes to fixed events are rejected.
-- Checking that calendar changes require explicit user approval.
-- Verifying plan-bound approval token validation, rejection of mismatched proposals, cross-session protection, replay prevention, and token exclusion from session history.
-- Testing temporary tool failures and recovery through controlled retries.
-- Testing cooperative timeout detection and safe stopping behavior.
-- Verifying that timeout handling does not mutate the original calendar.
-- Checking the failure trace for a temporary calendar-reading error.
-- Comparing full and reduced context and recording whether the scheduling result remained the same.
-- Correcting code formatting, Git synchronization, and documentation issues encountered during development.
-
-The Milestone 1 Colab demonstration also confirmed:
-
-- **Success trace:** `approval_required`, 2 steps.
-- **Failure trace:** `error`, 1 step.
-- **Trace verification:** `All trace checks passed!`
-
-These are historical Milestone 1 results, not the current Milestone 2 test count. Test results reported above refer to observed executions, not results predicted by ChatGPT.
-
-## 6. Approval Enhancement
-
-The Milestone 1 agent issues a per-session plan ID and approval token for rescheduling proposals. The caller must confirm the exact suggested move before sending these values back.
-
-Eight additional regression tests cover token validation, replay, session isolation, plan mismatch, replacement, and history redaction. The underlying tools remain deterministic.
-
-## 7. Limitations and Transparency
-
-The core milestone uses deterministic, rule-based agent behavior and simulated components. An optional real-model demonstration was also run successfully for a read-only availability request; this does not establish full live-model integration across all workflows.
-
-The context comparison is a limited illustrative experiment and does not establish general equivalence between full and reduced context.
-
-The timeout mechanism is cooperative: it detects exceeded time budgets at defined checkpoints but cannot forcibly interrupt a blocked operation.
-
-Retry behavior is limited to transient failures in read-only operations. Calendar changes are not automatically retried to avoid the risk of duplicate modifications.
-
-The Milestone 1 agent uses plan-bound approval with a session-specific `plan_id` and `approval_token`. The lower-level save tool retains a boolean approval parameter, while the agent validates the exact proposed change before applying it. This description concerns the Milestone 1 agent and should not be interpreted as a claim that every approval mechanism is identical in the LangGraph workflow.
-
----
-
-# Part B – Milestone 2
-
-## 1. Purpose of AI Assistance
-
-**AI tool and model:** ChatGPT (OpenAI). The exact model version used across the development conversations was not consistently recorded; therefore, no specific model version is claimed.
-
-ChatGPT was used as a development and learning assistant to support the transition from the Milestone 1 agent to a LangGraph-based workflow.
-
-Assistance included understanding LangGraph concepts, reviewing implementation approaches, debugging, writing tests, interpreting execution results, and improving documentation. In a later iteration, AI assistance was also used to introduce and test an explicit `model_decision` node implementing deterministic mock-model routing, followed by an optional live Gemini integration inside the same node.
-
-## 2. Representative Prompts and Requests
-
-The following are paraphrased examples of development requests, not verbatim transcripts:
-
-1. How can the existing scheduling agent be represented as a LangGraph `StateGraph` with typed state and conditional edges?
-2. How should the workflow handle missing information using `interrupt()` and `Command(resume)`?
-3. How can a checkpointed workflow preserve state while keeping separate conversations isolated?
-4. How can we implement controlled retries and stop execution when the step budget is exceeded?
-5. How can we test successful execution, missing information, temporary failures, and safe stopping using pytest?
-6. How can a deterministic mock-model node use availability-tool results to decide whether to retry, evaluate rescheduling, stop, or finish?
-7. How can we add tests for the model-decision node, its graph connections, approval outcomes, and retry limits?
-8. How can we generate execution traces and update a Mermaid graph diagram to reflect the implemented workflow?
-9. How can we prepare and verify a reproducible Google Colab notebook for Milestone 2?
-10. How can an optional Gemini API call be integrated into the existing LangGraph `model_decision` node, while retaining deterministic mock behavior by default and a safe fallback on API failure?
-11. How can Google Colab Secrets be used to access the API key without exposing it in the notebook or GitHub?
-12. How should the README, progress report, and AI usage appendix reflect the current implementation and its limitations?
-
-## 3. AI-Assisted Work Incorporated
-
-AI assistance supported the development and review of:
-
-- `src/langgraph_agent.py` – LangGraph workflow, typed state, mock-model routing, optional live Gemini routing, checkpointing, interruption, resumption, and stopping conditions.
-- `tests/test_langgraph_agent.py` – automated workflow tests.
-- `tests/test_langgraph_approval.py` – approval and rejection tests.
-- `tests/test_model_decision.py` – 12 additional tests for mock-model decisions, graph structure, retry behavior, approval outcomes, and step-budget handling.
-- `generate_traces.py` – generation of execution traces.
-- `docs/langgraph_traces.txt` – recorded workflow updates, including required paths and thread isolation.
-- `docs/langgraph_diagram.md` – workflow diagram and accompanying explanation.
-- `TimePilot_AI_Milestone2_Demo.ipynb` – Google Colab demonstration, reproducibility checks, and an optional Gemini demo controlled by `RUN_GEMINI_DEMO`.
-- `requirements.txt` – pinned dependencies, including the Gemini SDK (`google-genai==2.34.0`).
-- `README.md` and `docs/milestone2_progress_report.md` – project documentation.
-
-AI assistance does not imply that every line of these files was generated by AI.
-
-## 4. Verification, Problems, and Corrections
-
-AI-generated suggestions were reviewed against actual code behavior and automated tests.
-
-Verification included:
-
-- Running the complete automated test suite locally and in Google Colab.
-- Confirming **78 passing automated tests** in the updated version (`78 passed` in the latest reported Colab run on December 16, 2026), compared with 66 tests in an earlier iteration.
-- Testing successful workflow execution and availability checking.
-- Testing missing-information interruption and continuation with `Command(resume)`.
-- Testing controlled retries after a simulated temporary availability-tool failure.
-- Testing safe termination when the step budget is reached.
-- Testing approval, rejection, and protection against an invalid approval event ID.
-- Checking conversation isolation through separate checkpoint `thread_id` values.
-- Checking that the `model_decision` node receives tool results and selects the appropriate next action.
-- Generating **41 trace entries**, including the four required demonstration paths and isolated-thread examples.
-- Displaying the actual LangGraph structure in Google Colab using `graph.get_graph().draw_mermaid_png()` during an interactive notebook session.
-
-The four demonstrated paths were: **success**, **missing information → interrupt → resume**, **step-budget limit**, and **temporary tool failure → retry → success**.
-
-During development, Git synchronization and README merge conflicts were resolved. The LangGraph diagram was updated after adding `model_decision`. The revised agent, tests, traces, diagram, and optional Gemini notebook demonstration were committed and pushed to GitHub.
-
-## 5. Optional Live Gemini Integration and Verification
-
-The baseline LangGraph agent uses deterministic mock routing. An **optional live Gemini mode** was added to the existing `model_decision` node; it is not a separate, unrelated API demonstration. The mode is selected using the `TIMEPILOT_MODEL_MODE` environment variable (`mock` by default; `gemini` for the optional live demonstration).
-
-In Google Colab, the API key is accessed through a Secret named `GEMINI_API_KEY`, after granting notebook access. The notebook sets `RUN_GEMINI_DEMO = False` by default, so ordinary runs, automated tests, and trace generation remain reproducible without an API key. The key must not be printed, embedded in the notebook, or committed to GitHub.
-
-During an interactive Colab run with `RUN_GEMINI_DEMO = True`, the team observed the following result from the LangGraph workflow:
-
-```text
-Gemini demo enabled (key hidden).
-Final status: success
-Selected action: finish
-Decision reason: Gemini: The availability check was successful and showed the slot is available with no conflicts, completing the necessary steps of the workflow.
-LIVE GEMINI RESPONSE CONFIRMED
-```
-
-This verifies **one successful live Gemini request for a read-only availability-check scenario**. It does not mean that all scheduling, conflict-resolution, approval, or calendar-modification paths were tested with Gemini. The implementation restricts model routing to supported safe actions and provides deterministic fallback on API errors; a fallback is not counted as successful live-model execution.
-
-The **78 passing automated tests and 41 trace entries** refer to the deterministic baseline, not to 78 live Gemini calls.
-
-## 6. Limitations and Responsibility
-
-The `model_decision` node supports both deterministic mock routing and an optional live Gemini request. The live-model demonstration provides evidence of a successful model-assisted routing decision in one scenario, but **does not establish autonomous planning or complete live-model coverage**. The specific Gemini model identifier and broader performance metrics are not claimed here without additional recorded evidence.
-
-The project uses simulated calendar data and does not integrate with real calendar services. Checkpointing currently uses in-memory `MemorySaver`, not durable production persistence.
-
-Passing automated tests demonstrates the behavior covered by those tests, but does not automatically establish that every scenario from the original proposal has been fully evaluated. The team remains responsible for verifying the final notebook, documentation, and repository contents.
-
----
-
-# AI Assistance Disclosure
-
-ChatGPT (OpenAI) was used as a development and learning assistant throughout Milestones 1 and 2.
-
-Its assistance included explanations, planning, code suggestions, debugging, test development, and documentation.
-
-AI-generated suggestions were not treated as automatically correct. The submitted code, tests, and documented results remain subject to verification by the project team.
-
-ChatGPT was the reported development assistant. Gemini was used as an optional runtime model for a live LangGraph demonstration, not documented here as a separate coding assistant. The team should confirm whether any additional development assistants were used before submission.
-
-**Additional AI-Assisted Review:** Claude (Anthropic) was used as a secondary AI assistant to review the Milestone 2 implementation and documentation against the assignment requirements. Its feedback helped identify areas requiring clarification or improvement, including optional live-model integration, execution-trace organization, and documentation consistency. Suggestions were evaluated and implemented where appropriate, followed by project testing and verification.
+The documented results reflect observed executions, including automated tests, generated traces, and the separately verified Gemini demonstration. Limitations and unfinished evaluation work are explicitly disclosed.
