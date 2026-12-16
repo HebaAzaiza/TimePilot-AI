@@ -323,7 +323,7 @@ The latest verified Google Colab demonstration generated **41 trace entries**. T
 
 ---
 
-### 9. Comparison with Lesson 4 – State Machine vs. LangGraph
+## 9. Comparison with Lesson 4 – State Machine vs. LangGraph
 
 In Lesson 4, the agent workflow was managed through a procedural state machine, where transitions, retries, and stopping conditions were controlled directly by the application logic.
 
