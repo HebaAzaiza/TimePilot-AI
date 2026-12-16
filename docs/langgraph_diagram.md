@@ -1,4 +1,3 @@
-
 # TimePilot AI — LangGraph Diagram
 
 **Course:** AI Agents  
@@ -8,7 +7,9 @@
 
 ---
 
-This diagram represents the current LangGraph workflow, including the deterministic mock model, tool calls, conditional routing, interrupts, and step-budget control.
+This diagram represents the current LangGraph workflow, including scheduling tool calls, conditional routing, interrupts, approval handling, and step-budget control.
+
+The `model_decision` node supports deterministic mock routing by default and optional live Gemini routing. Both modes use the same graph structure, and model decisions are restricted to permitted actions.
 
 ```mermaid
 flowchart TD
@@ -50,14 +51,14 @@ flowchart TD
 
 ## Notes
 
-- `model_decision` is a deterministic mock model.
-- `check_availability` returns its result to `model_decision`.
-- The model can retry availability checks, evaluate a
-  scheduling conflict, finish, or stop at the step limit.
-- Missing scheduling information triggers an interrupt
-  inside `check_information`.
+- `model_decision` supports deterministic mock routing by default and optional live Gemini routing.
+- Gemini selects only from permitted next actions; it cannot directly invoke arbitrary tools or bypass approval requirements.
+- Failed or invalid Gemini decisions fall back to deterministic routing.
+- `check_availability` passes its result to `model_decision`.
+- Depending on the tool result and remaining execution budget, the workflow may retry an availability check, evaluate rescheduling options, finish, or stop at the step limit.
+- Missing scheduling information triggers an interrupt inside `check_information`.
 - `request_approval` also uses interrupt/resume.
-- Calendar changes are saved only after explicit approval.
-- `MemorySaver` supports checkpointing with `thread_id`.
-- Step-budget checks prevent additional tool calls
-  when the configured budget is exhausted.
+- Calendar changes are saved only after explicit user approval.
+- `MemorySaver` supports in-memory checkpointing with isolated `thread_id` conversations.
+- Step-budget checks prevent additional tool calls when the configured budget is exhausted.
+- The diagram illustrates the logical workflow; the exact execution path depends on the scheduling request, tool results, and permitted routing decisions.
