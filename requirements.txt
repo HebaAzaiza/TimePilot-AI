@@ -1,6 +1,8 @@
 
 
+
 # TimePilot AI - Python dependencies
 pytest==8.3.5
 jsonschema==4.23.0
 langgraph==1.3.3
+google-genai==2.34.0
