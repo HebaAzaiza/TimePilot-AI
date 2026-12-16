@@ -45,8 +45,9 @@ The LangGraph implementation includes:
 - Retry handling for temporary tool failures.
 - Checkpoint-based state persistence and isolated conversations.
 - Execution traces for successful and exceptional paths.
+- Deterministic mock routing by default, with optional live Gemini routing.
 
-**Implementation scope:** The LangGraph workflow includes a `model_decision` node that uses a deterministic mock model to select the next action based on tool results (for example, retry, evaluate a conflict, finish, or stop at the step limit). This demonstrates model-style routing, but it is **not** a live LLM integration.
+**Implementation scope:** The LangGraph workflow includes a `model_decision` node supporting two modes: a deterministic mock (default) and an optional live Gemini model. In live mode, Gemini chooses from a restricted set of permitted next actions based on the tool result. Step limits, retry limits, and approval requirements remain enforced by application logic. If the Gemini call fails or produces an invalid decision, the workflow falls back to deterministic routing. This is bounded model-assisted routing, not unrestricted autonomous planning or tool selection.
 
 ---
 
@@ -66,6 +67,7 @@ The LangGraph implementation includes:
 - Stop safely when execution cannot continue.
 - Record execution traces and state transitions.
 - Run automated tests in both local and Google Colab environments.
+- Optionally demonstrate live Gemini decisions within the LangGraph workflow.
 
 ---
 
@@ -130,7 +132,7 @@ The graph includes the following main operations:
 1. **Load Calendar** — Reads the weekly calendar.
 2. **Check Information** — Verifies that the required scheduling details are available.
 3. **Check Availability** — Checks the requested time slot.
-4. **Model Decision** — Uses deterministic mock-model routing to choose a retry, conflict evaluation, completion, or safe stopping based on the current state and tool result.
+4. **Model Decision** — Uses deterministic mock routing by default, or optional live Gemini routing among permitted next actions. Safety-critical constraints remain enforced in code.
 5. **Evaluate Reschedule** — Evaluates alternative scheduling options when necessary.
 6. **Request Approval** — Pauses execution to obtain user approval.
 7. **Save Calendar Changes** — Applies an approved change.
@@ -159,7 +161,7 @@ Temporary tool failures can trigger a retry when the operation and remaining exe
 
 [View the LangGraph Workflow Diagram](docs/langgraph_diagram.md)
 
-The diagram documents the workflow nodes, conditional branches, interrupt/resume paths, retry handling, step-budget checks, approval decisions, and completion paths.
+The diagram documents the workflow nodes, conditional branches, interrupt/resume paths, retry handling, step-budget checks, approval decisions, and completion paths. The graph structure is shared by the mock and optional Gemini modes.
 
 ---
 
@@ -178,16 +180,22 @@ The Milestone 2 notebook demonstrates:
 3. Running the complete automated test suite.
 4. Generating LangGraph execution traces.
 5. Displaying recorded workflow transitions.
-6. Rendering the actual LangGraph diagram from the implemented `StateGraph` (in the updated notebook).
+6. Rendering the actual LangGraph diagram from the implemented `StateGraph`.
+7. Optionally running a live Gemini decision inside the existing LangGraph `model_decision` node.
 
-To reproduce the demonstration:
+**Default reproducible mode:** `RUN_GEMINI_DEMO = False`. The baseline tests, traces, and graph rendering use deterministic mock routing and do not require an API key.
+
+**Optional live Gemini demonstration:** To enable it, create a Google Colab Secret named `GEMINI_API_KEY`, grant notebook access to that Secret, set `RUN_GEMINI_DEMO = True` in the optional demonstration cell, and run the two optional demonstration cells in order. The notebook obtains the key from Colab Secrets; never paste the key into source code or commit it to GitHub. The demonstration reports whether a live Gemini response was confirmed. A deterministic fallback is **not** evidence of a successful live-model call.
+
+To reproduce the default demonstration:
 
 1. Open the notebook using the link above.
-2. Select **Runtime → Run all**.
-3. Wait for dependency installation and test execution to finish.
-4. Review the test results and execution traces.
+2. Confirm `RUN_GEMINI_DEMO = False`.
+3. Select **Runtime → Run all**.
+4. Wait for dependency installation and test execution to finish.
+5. Review the test results, execution traces, and graph diagram.
 
-The demonstration uses local sample data and does not require an external calendar service or an API key.
+The default demonstration uses local sample data and does not require an external calendar service or an API key. The optional live mode requires a valid Gemini API key and network access, and may incur provider usage charges.
 
 ### Milestone 1 — Original Agent Demo
 
@@ -220,7 +228,7 @@ On Linux or Google Colab:
 python -m pip install -r requirements.txt
 ```
 
-Dependencies are version-pinned in `requirements.txt` to support reproducible execution.
+Dependencies, including the optional Gemini SDK (`google-genai`), are version-pinned in `requirements.txt` to support reproducible execution. Gemini mode is disabled by default.
 
 ### Run Automated Tests
 
@@ -262,18 +270,20 @@ The project includes automated tests for scheduling tools, agent behavior, state
 
 ### Verified Milestone 2 Results
 
-**78 tests passed successfully.**
+**78 tests passed successfully in the deterministic mock configuration.**
 
 The complete test suite was executed successfully in:
 
 - The local Windows development environment.
 - Google Colab using the repository dependencies.
 
-The Google Colab run completed with:
+The latest reported Google Colab run completed with:
 
 ```text
-78 passed
+78 passed in 2.91s
 ```
+
+Separately, an optional live Gemini demonstration completed successfully, with the notebook reporting `LIVE GEMINI RESPONSE CONFIRMED`. This is a single demonstrated live path; the 78 automated tests do not establish coverage of the live API mode.
 
 ### LangGraph Test Scenarios
 
@@ -321,7 +331,7 @@ A simulated temporary failure occurs during availability checking. The graph ret
 
 Two conversations using separate `thread_id` values execute independently and preserve their own state.
 
-The latest verified Google Colab demonstration generated **41 trace entries**. The count may change if the trace-generation script is updated.
+The latest verified Google Colab demonstration generated **41 trace entries**. The count may change if the trace-generation script is updated. These baseline traces use the deterministic mock mode; the optional live Gemini demonstration is separate.
 
 ---
 
@@ -335,7 +345,7 @@ In Milestone 2, the same workflow was reorganized using LangGraph's `StateGraph`
 
 **What became more complex:** The implementation requires explicit state definitions, routing functions, step-budget management, and careful coordination between nodes.
 
-The current `model_decision` node uses deterministic mock-model logic rather than a live LLM. Integrating a live model remains future work.
+The `model_decision` node uses deterministic mock routing by default and optionally supports a live Gemini model. This extends the Lesson 4 procedural workflow with bounded model-assisted decisions while preserving explicit graph transitions, controlled execution, and human approval.
 
 ---
 
@@ -396,11 +406,12 @@ The prototype includes several safeguards:
 - Execution is constrained by step budgets and controlled stopping conditions.
 - LangGraph interruptions preserve state for later resumption.
 - Separate thread IDs support isolated workflow state.
+- In optional Gemini mode, model decisions are restricted to permitted routing actions; the model cannot directly invoke calendar-saving tools.
 
 ### Current Limitations
 
-- The system uses deterministic scheduling logic rather than a live LLM.
-- The `model_decision` node is a deterministic mock; it is not a live LLM-driven reasoning or tool-selection loop.
+- Live Gemini integration is optional and limited to bounded routing decisions. The system does not yet support unrestricted LLM planning or autonomous tool selection; the default demonstration remains deterministic.
+- Live API availability and response quality depend on an external service; API failures or invalid decisions trigger a deterministic fallback.
 - The demonstration uses local JSON calendar data rather than a live calendar API.
 - The original agent's plan-bound approval mechanism and the LangGraph interrupt-based approval flow are separate implementations.
 - Approved calendar updates operate on prototype state and are not automatically synchronized with an external calendar service.
@@ -424,7 +435,7 @@ The repository contains the following supporting materials:
 | `docs/langgraph_diagram.md` | LangGraph workflow diagram. |
 | `docs/langgraph_traces.txt` | Recorded LangGraph execution traces. |
 | `generate_traces.py` | Reproducible trace-generation script. |
-| `TimePilot_AI_Milestone2_Demo.ipynb` | Google Colab reproducibility notebook. |
+| `TimePilot_AI_Milestone2_Demo.ipynb` | Google Colab reproducibility notebook, including an optional Gemini demo. |
 
 ---
 
@@ -432,9 +443,9 @@ The repository contains the following supporting materials:
 
 **Milestone 1:** Completed — deterministic scheduling agent, tool contracts, runtime validation, session management, and execution traces.
 
-**Milestone 2:** LangGraph workflow implemented and tested — including deterministic mock-model routing, conditional transitions, interrupt/resume, checkpointing, retries, step-budget control, approval handling, and reproducible execution.
+**Milestone 2:** LangGraph workflow implemented and tested — including deterministic mock routing, optional live Gemini integration, conditional transitions, interrupt/resume, checkpointing, retries, step-budget control, approval handling, and reproducible execution. The automated test suite passed 78 tests in mock mode, and a separate live Gemini demonstration was successfully verified.
 
-Future development may include LLM integration, retrieval capabilities, systematic evaluation, improved user interaction, and integration with external calendar services.
+Future development may include more advanced LLM planning, retrieval capabilities, systematic evaluation, improved user interaction, and integration with external calendar services.
 
 ---
 
