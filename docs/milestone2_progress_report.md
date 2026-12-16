@@ -34,6 +34,6 @@ Key risks include limited decision flexibility, lack of live LLM integration, in
 ### 6. Team Contributions
 
 - **Heba Azaiza:** Led agent implementation, LangGraph integration, automated testing, and technical documentation.
-- **Sirin Suleiman:** Responsible for documentation review, deliverable verification, and final submission preparation.
+- **Sirin Suleiman:** Assigned responsibility for documentation review, deliverable verification, and final submission preparation.
 
 Both team members share responsibility for project planning, understanding the system, and presenting the submitted work.
