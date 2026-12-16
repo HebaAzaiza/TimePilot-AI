@@ -323,20 +323,17 @@ The latest verified Google Colab demonstration generated **41 trace entries**. T
 
 ---
 
-## 9. Milestone 1 vs. Milestone 2
+### 9. Comparison with Lesson 4 – State Machine vs. LangGraph
 
-Milestone 1 implemented a deterministic scheduling agent with validated tools, session management, approval controls, retries, and execution tracing.
+In Lesson 4, the agent workflow was managed through a procedural state machine, where transitions, retries, and stopping conditions were controlled directly by the application logic.
 
-Milestone 2 introduces LangGraph as an explicit workflow orchestration layer.
+In Milestone 2, the same workflow was reorganized using LangGraph's `StateGraph`, with dedicated nodes, shared typed state, and conditional edges.
 
-The main improvement is that execution paths, conditional transitions, interruptions, and checkpointing are represented directly in a graph instead of being managed entirely through procedural agent logic.
+**What became simpler:** The workflow is easier to visualize, inspect, and test. Checkpointing, interruption, and resumption are managed through LangGraph mechanisms.
 
-This makes the workflow easier to inspect, test, and extend.
+**What became more complex:** The implementation requires explicit state definitions, routing functions, step-budget management, and careful coordination between nodes.
 
-However, the graph introduces additional implementation complexity and requires careful management of state, conditional routing, and execution budgets.
-
-The current implementation includes a deterministic `model_decision` mock that selects among workflow actions using tool results. Replacing this mock with a live LLM-driven tool-selection loop would require further development and evaluation.
-
+The current `model_decision` node uses deterministic mock-model logic rather than a live LLM. Integrating a live model remains future work.
 ---
 
 ## 10. Project Structure
