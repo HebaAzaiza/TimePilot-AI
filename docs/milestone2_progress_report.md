@@ -55,9 +55,9 @@ One optional live Gemini availability-check scenario was verified separately; it
 
 ### 6. Team Contributions
 
-| Member | Contribution / Responsibility |
+| Member | Contribution / Area of Responsibility |
 |---|---|
-| Heba Azaiza | Agent implementation, LangGraph integration, automated tests, technical documentation |
-| Sirin Suleiman | Assigned documentation review, deliverable verification, and submission preparation |
+| Heba Azaiza | Agent implementation, LangGraph integration, automated testing, and technical documentation |
+| Sirin Suleiman | Documentation review, deliverable verification, and submission preparation |
 
-Both members share responsibility for understanding and presenting the submitted system.
+Both team members collaborated on the project and share responsibility for understanding, reviewing, and presenting the submitted system.
